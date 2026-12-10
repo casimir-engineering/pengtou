@@ -24,7 +24,7 @@ export function ListPage({ listKey }: { listKey: string }) {
   const [who, setWho] = useState<{ first: boolean } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const wide = useMedia('(min-width: 760px)');
-  const [active, setActive] = useState<BoardId>(() => getItem<BoardId>('board:' + listKey, 'backlog'));
+  const [active, setActive] = useState<BoardId>('next'); // a phone opens on what is up for discussion
   const [offline, setOffline] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -78,7 +78,6 @@ export function ListPage({ listKey }: { listKey: string }) {
 
   const showBoard = (b: BoardId) => {
     setActive(b);
-    setItem('board:' + listKey, b);
   };
 
   useEffect(() => {
@@ -206,7 +205,7 @@ export function ListPage({ listKey }: { listKey: string }) {
           ))}
         </main>
         <nav class="q-tabs" role="tablist" aria-label={t('board.boards')}>
-          {(['backlog', 'next'] as BoardId[]).map((b) => (
+          {(['next', 'backlog'] as BoardId[]).map((b) => (
             <button
               key={b}
               type="button"
