@@ -3,26 +3,27 @@ import type { Board as BoardId } from '../types';
 import { langAttr, t } from '../lib/i18n';
 import { boardTree } from '../lib/order';
 import { getItem, setItem } from '../lib/local';
-import { IconArchive, IconChevronDown } from '../icons';
+import { IconCheck, IconChevronDown } from '../icons';
 import { useList } from './context';
 import { Card } from './Card';
 import { Composer } from './Composer';
 
 export function Board({ board, renaming, setRenaming }: { board: BoardId; renaming: boolean; setRenaming: (on: boolean) => void }) {
-  const { store, state, dropTarget, boardName, boardVars } = useList();
+  const { store, state, dropTarget, dragId, boardName, boardVars } = useList();
   const open = boardTree(state.subjects, board);
-  const archived = boardTree(state.subjects, board, true);
-  const archiveKey = `archive:${state.list.key}:${board}`;
-  const [showArchive, setShowArchive] = useState(() => getItem<boolean>(archiveKey, false));
+  const done = boardTree(state.subjects, board, true);
+  const doneKey = `discussed:${state.list.key}:${board}`;
+  const [showDone, setShowDone] = useState(() => getItem<boolean>(doneKey, false));
+  const dropDone = dropTarget?.kind === 'done' && dropTarget.board === board;
   const input = useRef<HTMLInputElement>(null);
   const drop = dropTarget && dropTarget.kind === 'board' && dropTarget.board === board;
   const titleId = 'q-board-' + board;
   const name = boardName(board);
   const custom = state.list.boards?.[board]?.name || '';
 
-  const done = useRef(false);
+  const renamed = useRef(false);
   useLayoutEffect(() => {
-    done.current = false;
+    renamed.current = false;
     if (renaming) {
       input.current?.focus();
       input.current?.select();
@@ -30,8 +31,8 @@ export function Board({ board, renaming, setRenaming }: { board: BoardId; renami
   }, [renaming]);
 
   const finish = (save: boolean) => {
-    if (!renaming || done.current || !input.current) return;
-    done.current = true;
+    if (!renaming || renamed.current || !input.current) return;
+    renamed.current = true;
     const v = input.current.value.replace(/\s+/g, ' ').trim();
     setRenaming(false);
     if (save && v !== custom && !(v === name && !custom)) store.renameBoard(board, v || null);
@@ -85,26 +86,26 @@ export function Board({ board, renaming, setRenaming }: { board: BoardId; renami
       {open.length === 0 && (
         <p class="q-empty">{t(board === 'next' ? 'board.emptyNext' : 'board.emptyBacklog', boardVars)}</p>
       )}
-      {archived.length > 0 && (
-        <div class="q-archive">
+      {(done.length > 0 || dragId) && (
+        <div class={'q-done' + (dropDone ? ' q-done--drop' : '')} data-drop={'done:' + board}>
           <button
             type="button"
-            class="q-archive__toggle"
-            aria-expanded={showArchive}
+            class="q-done__toggle"
+            aria-expanded={showDone}
             onClick={() => {
-              setShowArchive(!showArchive);
-              setItem(archiveKey, !showArchive);
+              setShowDone(!showDone);
+              setItem(doneKey, !showDone);
             }}
           >
-            <IconArchive />
-            <span>{t('board.archive')}</span>
-            <span class="q-archive__count">{archived.length}</span>
+            <IconCheck />
+            <span>{t('board.discussed')}</span>
+            {done.length > 0 && <span class="q-done__count">{done.length}</span>}
             <IconChevronDown />
           </button>
-          {showArchive && (
+          {showDone && done.length > 0 && (
             <ol class="q-board__list">
-              {archived.map((n) => (
-                <Card key={n.subject.id} subject={n.subject} children={n.children} archived />
+              {done.map((n) => (
+                <Card key={n.subject.id} subject={n.subject} children={n.children} done />
               ))}
             </ol>
           )}

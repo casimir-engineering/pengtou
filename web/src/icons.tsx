@@ -289,18 +289,7 @@ export function IconThemeAuto(p: IconProps) {
   );
 }
 
-/** Archive a subject: a box with its lid. */
-export function IconArchive(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <rect x="3.5" y="4" width="13" height="3.5" rx="1" />
-      <path d="M4.75 7.5v7.25a1.25 1.25 0 0 0 1.25 1.25h8a1.25 1.25 0 0 0 1.25-1.25V7.5" />
-      <path d="M8.25 10.5h3.5" />
-    </Svg>
-  );
-}
-
-/** Bring an archived subject back to its board. */
+/** Bring a discussed subject back onto its board. */
 export function IconRestore(p: IconProps) {
   return (
     <Svg {...p}>

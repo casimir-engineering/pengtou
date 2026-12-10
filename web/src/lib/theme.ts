@@ -72,7 +72,7 @@ export function initTheme() {
   clearInterval(tick);
   tick = window.setInterval(() => {
     if (document.visibilityState === 'visible' && readChoice() === 'auto') applyTheme();
-  }, 60000);
+  }, 20000);
 }
 
 export function useTheme(): ThemeChoice {

@@ -38,6 +38,7 @@ export function displayed(s: Subject, lang: string, showOriginal: boolean) {
     lang: !useTr && s.lang && s.lang !== lang ? (s.lang === 'zh' ? 'zh-CN' : 'en') : undefined,
     title: useTr && s.tr!.title ? s.tr!.title : s.title,
     description: useTr && (s.tr!.description || !s.description) ? s.tr!.description : s.description,
+    conclusion: useTr && typeof s.tr!.conclusion === 'string' && (s.tr!.conclusion || !s.conclusion) ? s.tr!.conclusion : s.conclusion || '',
   };
 }
 

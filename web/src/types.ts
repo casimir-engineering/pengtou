@@ -21,7 +21,9 @@ export interface Subject {
   discussed: boolean;
   mentions: string[];
   lang: 'en' | 'zh' | '';
-  tr: { title: string; description: string } | null;
+  /** What was decided (Markdown), '' when nothing yet. */
+  conclusion: string;
+  tr: { title: string; description: string; conclusion?: string | null } | null;
   createdAt: number;
   updatedAt: number;
 }

@@ -63,8 +63,9 @@ Unknown key → 404 page / `{"error":"not_found"}`.
       "parentId": null,           // id of the parent subject for a sub-subject
       "authorId": "p_ab12cd",     // who proposed it
       "updatedBy": "p_ab12cd",
-      "discussed": false,         // archived (talked about, or set aside): off the board, in its archive
-      "mentions": ["p_zz91aa"],   // people @-mentioned in title or description (server computes)
+      "conclusion": "",           // what was decided (Markdown, ≤ 20 000 chars); writable any time; translated in tr
+      "discussed": false,         // talked about: off the board, in its Discussed list
+      "mentions": ["p_zz91aa"],   // people @-mentioned in title, description or conclusion (server computes)
       "lang": "en" | "zh" | "",   // language it was written in (server detects: any Han char → zh)
       "tr": { "title": "…", "description": "…" } | null,  // the other language; null until translated
       "createdAt": 0, "updatedAt": 0   // updatedAt = last change to title/description/priority/board/parent/discussed
@@ -132,7 +133,7 @@ with `POST …/people` if missing, ask your human which name to use if unsure); 
 order (titles, priority, proposer, ids, sub-subjects indented); each API call as a ready-to-run `curl` with this
 list's URL; conventions (priority scale, `@Name` mentions, sub-subjects via `parentId`/`parentTitle`, pictures);
 the MCP endpoint. MCP tools: `get_list`, `add_person`, `add_subject`, `update_subject`, `move_subject`
-(to backlog / next), `set_priority`, `make_subtalk`, `mark_discussed` (archives), `delete_subject`,
+(to backlog / next), `set_priority`, `make_subtalk`, `mark_discussed` (optional `conclusion`), `delete_subject`,
 `upload_picture` (base64).
 
 ## Client behaviour
@@ -149,13 +150,19 @@ the MCP endpoint. MCP tools: `get_list`, `add_person`, `add_subject`, `update_su
   (rendered, not raw Markdown), sub-subject count. Click the description (anywhere) or the "more" button to
   expand in place to the full rendered description; a pencil button edits. Priority control on the card:
   none / ★ / ★★ / ★★★ / red **!**. Primary button: → on Backlog cards ("Add to <next board>"), ✓ on Next
-  meeting cards ("Talked about: archive it"). Every card also has an Archive button (shown on hover/focus on
+  meeting cards ("Talked about it"). Backlog cards also have a ✓ "Mark as discussed" (shown on hover/focus on
   desktop). "Back to <backlog board>", "Make it a subject of its own" and Delete live in the overflow menu;
-  delete and archive both give an undo toast rather than a confirm dialog.
-- **Archive.** Archived subjects (`discussed: true`) leave the board. Each board ends with a collapsed
-  "Archive · n" entry (open/closed remembered per list) listing its archived subjects, quiet, each with
-  Restore (back to its board) and delete in its overflow. An archived parent takes its sub-subjects along;
-  a sub-subject archived alone shows there as its own entry and goes back under its parent when restored.
+  delete and mark-as-discussed both give an undo toast rather than a confirm dialog. Clicking the title or
+  the chevron opens a card.
+- **Conclusion.** An open card always shows a Conclusion block under the description, writable in place at
+  any time (a quiet "What did you conclude?" prompt → the live editor; saved on blur / ⌘↵ / debounced),
+  rendered and translated like the description once written. Closed discussed cards show its first line.
+- **Discussed.** Discussed subjects (`discussed: true`) leave the board. Each board ends with a collapsed
+  "Discussed · n" row (open/closed remembered per list) listing them, quiet but otherwise normal cards
+  (open, edit, priority, menu, drag), each with a Restore button. Dropping one on a board or a card puts it
+  back there, not discussed; dropping a card on a board's Discussed row marks it discussed on that board.
+  A discussed parent takes its sub-subjects along; a sub-subject discussed alone shows there on its own and
+  goes back under its parent when restored.
 - **Board names.** Click a board's title to rename it in place (Enter saves, Escape cancels, empty = default
   name). The label shows everywhere the board is named (titles, phone tabs, tooltips, menus, agent guide),
   translated like the list name.

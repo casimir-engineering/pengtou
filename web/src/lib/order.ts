@@ -11,11 +11,11 @@ export interface Node {
 }
 
 /**
- * What a board shows, in default order, children under their parent. archived = false: the board;
- * true: its archive. `discussed` means archived. An archived parent takes all its children along; a
- * sub-subject archived alone shows in the archive on its own (and goes back under its parent on restore).
+ * What a board shows, in default order, children under their parent. discussed = false: the board;
+ * true: its Discussed list. A discussed parent takes all its children along; a sub-subject discussed
+ * alone shows in that list on its own (and goes back under its parent on restore).
  */
-export function boardTree(subjects: Subject[], board: Board, archived = false): Node[] {
+export function boardTree(subjects: Subject[], board: Board, discussed = false): Node[] {
   const byId = new Map(subjects.map((s) => [s.id, s]));
   const parentOf = (s: Subject) => {
     const p = s.parentId ? byId.get(s.parentId) : undefined;
@@ -27,7 +27,7 @@ export function boardTree(subjects: Subject[], board: Board, archived = false): 
     const p = parentOf(s);
     const home = p ? p.board : s.board;
     if (home !== board) continue;
-    if (!archived) {
+    if (!discussed) {
       if (s.discussed || (p && p.discussed)) continue;
       if (p) kids.set(p.id, [...(kids.get(p.id) || []), s]);
       else top.push(s);

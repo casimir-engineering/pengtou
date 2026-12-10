@@ -19,8 +19,9 @@ function subjectLine(l, s, indent) {
   const who = l.people.find((p) => p.id === s.authorId);
   const tr = s.tr && s.tr.title && s.tr.title !== s.title ? ` (${s.tr.title})` : '';
   let line = `${indent}- ${PRIORITY[s.priority]}**${s.title}**${tr} — \`${s.id}\`${PRIORITY_WORD[s.priority]}` +
-    `${who ? `, proposed by ${who.name}` : ''}${s.discussed ? ', archived' : ''}`;
+    `${who ? `, proposed by ${who.name}` : ''}${s.discussed ? ', discussed' : ''}`;
   if (s.description.trim()) line += `\n${indent}  ${oneLine(s.description, 160)}`;
+  if ((s.conclusion || '').trim()) line += `\n${indent}  Conclusion: ${oneLine(s.conclusion, 200)}`;
   return line;
 }
 
@@ -28,9 +29,9 @@ function boardSection(l, board) {
   const title = `${boardName(l, board)} (\`${board}\`)`;
   const lines = (groups) => groups.flatMap(({ s, children }) => [subjectLine(l, s, ''), ...children.map((c) => subjectLine(l, c, '  '))]);
   const open = ordered(l.subjects, board);
-  const archived = ordered(l.subjects, board, true);
+  const done = ordered(l.subjects, board, true);
   let out = `### ${title}\n\n${open.length ? lines(open).join('\n') : 'Nothing yet.'}\n`;
-  if (archived.length) out += `\nArchived from this board:\n\n${lines(archived).join('\n')}\n`;
+  if (done.length) out += `\nDiscussed (from this board):\n\n${lines(done).join('\n')}\n`;
   return out;
 }
 
@@ -55,7 +56,7 @@ People open it in a browser at ${page}. It has two boards (their names can be ch
 - **${boardName(l, 'next')}** (\`next\`): what they want to talk about next time they meet.
 
 You can do everything a person can: add subjects, edit them, move them between the boards, set their
-priority, put one under another as a sub-subject, archive them once talked about (or set aside), add
+priority, put one under another as a sub-subject, mark them discussed, write what was concluded, add
 pictures, and delete them.
 People write in English or Chinese; every subject is translated into the other language automatically, so
 write in whichever language your human uses.
@@ -83,7 +84,7 @@ ME=p_xxxxxx   # your person id
 ## 2. The boards now
 
 Default order: priority first, then most recently changed. Sub-subjects are indented under their parent.
-Priority: ★ to ★★★, and ! for urgent. Archived subjects are listed after each board.
+Priority: ★ to ★★★, and ! for urgent. Discussed subjects are listed after each board.
 
 ${boardSection(l, 'next')}
 ${boardSection(l, 'backlog')}
@@ -112,7 +113,8 @@ curl -s -X POST ${api}/subjects -H 'Content-Type: application/json' -H "X-Person
   -d '{"title": "Who books the train?", "parentTitle": "spring trip"}'
 \`\`\`
 
-Edit a subject (send only what changes: \`title\`, \`description\`, \`board\`, \`priority\`, \`parentId\`, \`discussed\`):
+Edit a subject (send only what changes: \`title\`, \`description\`, \`conclusion\`, \`board\`, \`priority\`,
+\`parentId\`, \`discussed\`):
 
 \`\`\`sh
 curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" \\
@@ -139,11 +141,18 @@ curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-P
 curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"parentId": null}'
 \`\`\`
 
-Archive it once it has been talked about, or to set it aside (\`false\` brings it back to its board).
-The field is called \`discussed\`; it means archived. Its sub-subjects go with it:
+Mark it discussed once you have talked about it (\`false\` puts it back on its board). Its sub-subjects
+go with it:
 
 \`\`\`sh
 curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"discussed": true}'
+\`\`\`
+
+Write the conclusion: what was decided (Markdown; any time, discussed or not):
+
+\`\`\`sh
+curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" \\
+  -d '{"conclusion": "- We go to the lake\\n- Kelly books the train"}'
 \`\`\`
 
 Delete it (its sub-subjects stay, as ordinary subjects):
@@ -191,8 +200,10 @@ Full reference: ${origin}/openapi.json
 - **Descriptions** are Markdown: headings, lists, \`- [ ]\` checkboxes, quotes, \`code\`, links, pictures.
 - **Translations** appear in \`tr\` (and \`nameTr\` for the list and board names) a few seconds after a
   change. Never write them yourself; edit only the original text.
-- **Archived** subjects (\`discussed: true\`: done, or set aside) leave their board and wait in its
-  archive, where people can bring them back or delete them.
+- **Discussed** subjects (\`discussed: true\`) leave their board and are listed under it as discussed,
+  where people can still open, edit, move or restore them.
+- **Conclusion**: what was decided, in \`conclusion\` (Markdown, translated like the description). Write
+  what was decided; leave it empty when nothing was.
 
 ## MCP
 
@@ -316,6 +327,7 @@ export function openapi(origin) {
             properties: {
               title: { type: 'string', minLength: 1, maxLength: 200 },
               description: { type: 'string', maxLength: 50000, description: 'Markdown' },
+              conclusion: { type: 'string', maxLength: 20000, description: 'What was decided (Markdown)' },
               board: { type: 'string', enum: ['backlog', 'next'], default: 'backlog' },
               priority: { type: 'integer', minimum: 0, maximum: 4, default: 0 },
               parentId: { type: ['string', 'null'] },
@@ -339,7 +351,8 @@ export function openapi(origin) {
               board: { type: 'string', enum: ['backlog', 'next'] },
               priority: { type: 'integer', minimum: 0, maximum: 4 },
               parentId: { type: ['string', 'null'] },
-              discussed: { type: 'boolean', description: 'Archived (done or set aside). Archiving a subject takes its sub-subjects with it.' },
+              conclusion: { type: 'string', maxLength: 20000, description: 'What was decided (Markdown)' },
+              discussed: { type: 'boolean', description: 'Talked about. A discussed subject takes its sub-subjects with it.' },
               by: { type: 'string' },
             },
           }),
@@ -386,9 +399,10 @@ export function openapi(origin) {
             board: { type: 'string', enum: ['backlog', 'next'] },
             priority: { type: 'integer', minimum: 0, maximum: 4, description: '0 none, 1-3 stars, 4 urgent' },
             parentId: { type: ['string', 'null'] }, authorId: { type: 'string' }, updatedBy: { type: ['string', 'null'] },
-            discussed: { type: 'boolean', description: 'Archived (done or set aside)' }, mentions: { type: 'array', items: { type: 'string' } },
+            conclusion: { type: 'string', description: 'What was decided (Markdown), "" if nothing yet' },
+            discussed: { type: 'boolean', description: 'Talked about' }, mentions: { type: 'array', items: { type: 'string' } },
             lang: { type: 'string', enum: ['en', 'zh', ''] },
-            tr: { type: ['object', 'null'], properties: { title: { type: 'string' }, description: { type: 'string' } } },
+            tr: { type: ['object', 'null'], properties: { title: { type: 'string' }, description: { type: 'string' }, conclusion: { type: ['string', 'null'] } } },
             createdAt: { type: 'integer' }, updatedAt: { type: 'integer' },
           },
         },

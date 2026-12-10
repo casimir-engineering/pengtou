@@ -235,7 +235,7 @@ export class Store {
   }
 
   recomputeMentions(l) {
-    for (const s of l.subjects) s.mentions = mentionsIn(l.people, `${s.title}\n${s.description}`);
+    for (const s of l.subjects) s.mentions = mentionsIn(l.people, textOf(s));
   }
 
   // ---- subjects ----
@@ -272,6 +272,7 @@ export class Store {
     if (l.subjects.length >= MAX_SUBJECTS) throw bad('too_many', `A list holds at most ${MAX_SUBJECTS} subjects.`);
     const title = checkTitle(body.title);
     const description = checkDescription(body.description ?? '');
+    const conclusion = checkConclusion(body.conclusion ?? '');
     let board = body.board === undefined ? 'backlog' : checkBoard(body.board);
     const priority = body.priority === undefined ? 0 : checkPriority(body.priority);
     let parent = null;
@@ -286,9 +287,9 @@ export class Store {
     do id = newId('s'); while (this.findSubject(l, id));
     const now = Date.now();
     const s = {
-      id, title, description, board, priority, parentId: parent ? parent.id : null,
+      id, title, description, conclusion, board, priority, parentId: parent ? parent.id : null,
       authorId: author, updatedBy: author, discussed: false,
-      mentions: mentionsIn(l.people, `${title}\n${description}`),
+      mentions: mentionsIn(l.people, `${title}\n${description}\n${conclusion}`),
       lang: '', tr: null, createdAt: now, updatedAt: now,
     };
     l.subjects.push(s);
@@ -314,9 +315,13 @@ export class Store {
       const d = checkDescription(body.description ?? '');
       if (d !== s.description) { s.description = d; textChanged = true; }
     }
+    if (body.conclusion !== undefined) {
+      const c = checkConclusion(body.conclusion ?? '');
+      if (c !== s.conclusion) { s.conclusion = c; textChanged = true; }
+    }
     if (textChanged) {
       touch(s);
-      s.mentions = mentionsIn(l.people, `${s.title}\n${s.description}`);
+      s.mentions = mentionsIn(l.people, textOf(s));
       this.textChanged(l, s);
     }
     if (body.priority !== undefined) {
@@ -393,14 +398,14 @@ export class Store {
 
   names(l) { return l.people.map((p) => p.name); }
 
-  /** Called after a subject's title or description changed. */
+  /** Called after a subject's title, description or conclusion changed. */
   textChanged(l, s) {
-    s.lang = detectLang(`${s.title}\n${s.description}`);
+    s.lang = detectLang(textOf(s));
     s.tr = null;
     if (!this.translator.translate || !s.lang) return;
     const from = s.lang;
-    const hit = translateFromCache([s.title, s.description], from, otherLang(from), this.names(l), this.cache);
-    if (hit) { s.tr = { title: hit[0], description: hit[1] }; return; }
+    const hit = translateFromCache([s.title, s.description, s.conclusion], from, otherLang(from), this.names(l), this.cache);
+    if (hit) { s.tr = { title: hit[0], description: hit[1], conclusion: hit[2] }; return; }
     this.schedule(l.list.key, s.id);
   }
 
@@ -492,11 +497,11 @@ export class Store {
     }
     const s = this.findSubject(l, target);
     if (!s || !s.lang || s.tr) return;
-    const { title, description, lang } = s;
-    const [tt, td] = await translateTexts([title, description], lang, otherLang(lang), this.names(l), this.translator.translate, this.cache);
+    const { title, description, conclusion, lang } = s;
+    const [tt, td, tc] = await translateTexts([title, description, conclusion], lang, otherLang(lang), this.names(l), this.translator.translate, this.cache);
     const now = this.findSubject(l, target);
-    if (!now || now.title !== title || now.description !== description || now.tr) return; // edited meanwhile
-    now.tr = { title: tt, description: td };
+    if (!now || now.title !== title || now.description !== description || now.conclusion !== conclusion || now.tr) return; // edited meanwhile
+    now.tr = { title: tt, description: td, conclusion: tc };
     await this.commit(l, { touch: false });
   }
 
@@ -521,6 +526,10 @@ function normalize(l) {
     const b = l.list.boards[id];
     l.list.boards[id] = b && typeof b === 'object' ? { name: b.name || null, nameTr: b.nameTr || null, lang: b.lang || '' } : d[id];
   }
+  for (const s of l.subjects) {
+    if (typeof s.conclusion !== 'string') s.conclusion = '';
+    if (s.tr && typeof s.tr.conclusion !== 'string') s.tr.conclusion = s.conclusion ? null : '';
+  }
 }
 
 /** A board's name as people see it in English (null = the default). */
@@ -538,6 +547,15 @@ function checkName(v, max, field, what) {
   if ([...s].length > max) throw bad(`bad_${field}`, `${what} must be at most ${max} characters.`);
   return s;
 }
+
+function checkConclusion(v) {
+  if (typeof v !== 'string') throw bad('bad_conclusion', 'conclusion must be text (Markdown).');
+  const s = v.replace(/\r\n?/g, '\n');
+  if ([...s].length > 20000) throw bad('bad_conclusion', 'conclusion must be at most 20 000 characters.');
+  return s;
+}
+
+const textOf = (s) => `${s.title}\n${s.description}\n${s.conclusion || ''}`;
 
 function checkTitle(v) {
   if (typeof v !== 'string') throw bad('bad_title', 'title is required.');
@@ -586,14 +604,14 @@ export function mentionsIn(people, text) {
 
 /**
  * What a board shows, in the default order (priority desc, then most recently changed), children under
- * their parent. archived: false = the board itself; true = its archive. An archived parent takes its
- * children with it; a sub-subject archived alone shows in the archive on its own.
+ * their parent. discussed: false = the board itself; true = its Discussed list. A discussed parent takes
+ * its children with it; a sub-subject discussed alone shows in that list on its own.
  */
-export function ordered(subjects, board, archived = false) {
+export function ordered(subjects, board, discussed = false) {
   const cmp = (a, b) => (b.priority - a.priority) || (b.updatedAt - a.updatedAt);
   const byId = new Map(subjects.map((s) => [s.id, s]));
   const onBoard = subjects.filter((s) => s.board === board);
-  if (!archived) {
+  if (!discussed) {
     const top = onBoard.filter((s) => !s.parentId && !s.discussed).sort(cmp);
     return top.map((s) => ({ s, children: onBoard.filter((c) => c.parentId === s.id && !c.discussed).sort(cmp) }));
   }

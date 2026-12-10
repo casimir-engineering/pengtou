@@ -45,12 +45,14 @@ export function applyPatch(s: ListState, id: string, patch: Partial<Subject>): L
       base.board = parent.board;
       // children of the moved subject follow it under the new parent
       for (const c of s.subjects) if (c.parentId === id) set(c.id, { parentId: pid, board: parent.board });
+    } else if (patch.board && patch.board !== subj.board) {
+      for (const c of s.subjects) if (c.parentId === id) set(c.id, { board: patch.board, updatedAt: stamp });
     }
   } else if (patch.board && patch.board !== subj.board) {
     if (subj.parentId) base.parentId = null;
     for (const c of s.subjects) if (c.parentId === id) set(c.id, { board: patch.board, updatedAt: stamp });
   }
-  if (['title', 'description', 'priority', 'board', 'parentId', 'discussed'].some((k) => k in patch)) base.updatedAt = stamp;
+  if (['title', 'description', 'conclusion', 'priority', 'board', 'parentId', 'discussed'].some((k) => k in patch)) base.updatedAt = stamp;
   set(id, base);
   return withSubjects(
     s,
@@ -252,6 +254,7 @@ export class ListStore {
       authorId: this.me,
       updatedBy: this.me,
       discussed: false,
+      conclusion: '',
       mentions: [],
       lang: '',
       tr: null,
@@ -385,13 +388,13 @@ export class ListStore {
     );
   }
 
-  /** Archive (or bring back) a subject; archiving offers an undo. */
-  archive(id: string, on: boolean, onUndo?: () => void) {
-    this.patchSubject(id, { discussed: on });
+  /** Mark a subject discussed (or not); marking offers an undo. `extra` goes in the same change (e.g. a board). */
+  setDiscussed(id: string, on: boolean, onUndo?: () => void, extra: Partial<Subject> = {}) {
+    this.patchSubject(id, { discussed: on, ...extra });
     if (!on) return;
     showToast(
       {
-        text: t('toast.archived'),
+        text: t('toast.discussed'),
         action: t('toast.undo'),
         onAction: () => {
           this.patchSubject(id, { discussed: false });

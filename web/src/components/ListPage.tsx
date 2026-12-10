@@ -85,21 +85,37 @@ export function ListPage({ listKey }: { listKey: string }) {
       canDrop(id, tgt: DropTarget) {
         const s = store.subject(id);
         if (!s) return false;
+        const parent = s.parentId ? store.subject(s.parentId) : undefined;
+        // discussed itself, or shown under a discussed parent
+        const done = s.discussed || !!parent?.discussed;
+        const home = parent ? parent.board : s.board;
+        if (tgt.kind === 'done') return !(s.discussed && home === tgt.board);
         if (tgt.kind === 'card') {
           if (tgt.id === id) return false;
           const target = store.subject(tgt.id);
           if (!target || target.parentId === id) return false;
-          if (s.parentId && (s.parentId === tgt.id || s.parentId === target.parentId)) return false;
+          if (!done && s.parentId && (s.parentId === tgt.id || s.parentId === target.parentId)) return false;
           return true;
         }
-        return s.board !== tgt.board || !!s.parentId;
+        return done || s.board !== tgt.board || !!s.parentId;
       },
       onDrop(id, tgt) {
         const s = store.subject(id);
         if (!s) return;
-        if (tgt.kind === 'card') {
+        const parent = s.parentId ? store.subject(s.parentId) : undefined;
+        const done = s.discussed || !!parent?.discussed;
+        if (tgt.kind === 'done') {
+          // onto a board's Discussed row: talked about, on that board
+          store.setDiscussed(id, true, () => play('undo'), (parent ? parent.board : s.board) === tgt.board ? {} : { board: tgt.board });
+          play('drop');
+        } else if (tgt.kind === 'card') {
           play('nest');
-          store.patchSubject(id, { parentId: tgt.id });
+          store.patchSubject(id, { parentId: tgt.id, ...(s.discussed ? { discussed: false } : {}) });
+        } else if (done) {
+          // a discussed card dropped on a board goes back on it
+          play('drop');
+          store.patchSubject(id, { board: tgt.board, ...(s.parentId ? { parentId: null } : {}), ...(s.discussed ? { discussed: false } : {}) });
+          if (tgt.kind === 'tab') setBumped(tgt.board);
         } else if (s.board !== tgt.board) {
           play('drop');
           store.patchSubject(id, { board: tgt.board });

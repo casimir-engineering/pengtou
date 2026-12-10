@@ -4,7 +4,11 @@
 import type { Board } from '../types';
 import { play } from '../sound';
 
-export type DropTarget = { kind: 'board'; board: Board } | { kind: 'card'; id: string } | { kind: 'tab'; board: Board };
+export type DropTarget =
+  | { kind: 'board'; board: Board }
+  | { kind: 'card'; id: string }
+  | { kind: 'tab'; board: Board }
+  | { kind: 'done'; board: Board };
 
 interface Handler {
   canDrop(id: string, t: DropTarget): boolean;
@@ -148,7 +152,7 @@ function parseTarget(v: string): DropTarget | null {
   const i = v.indexOf(':');
   const kind = v.slice(0, i);
   const rest = v.slice(i + 1);
-  if (kind === 'board' || kind === 'tab') return { kind, board: rest as Board };
+  if (kind === 'board' || kind === 'tab' || kind === 'done') return { kind, board: rest as Board };
   if (kind === 'card') return { kind, id: rest };
   return null;
 }

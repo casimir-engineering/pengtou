@@ -147,7 +147,7 @@
   }
 }
 
-/* Archived cards keep their way back in view. */
+/* Discussed cards keep their way back in view. */
 .q-card__restore {
   color: var(--q-ink-3);
 }
@@ -172,6 +172,96 @@
 /* Collapsed: the whole preview is the "open" target. */
 .q-card:not(.q-card--open) > .q-card__body {
   cursor: pointer;
+}
+
+/* Description, outcome and conclusion stack; a closed card's thumbnail sits beside its preview. */
+.q-card__body {
+  flex-wrap: wrap;
+}
+
+.q-card--open > .q-card__body {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+/* A closed discussed card shows what was decided at a glance. */
+.q-card__outcome {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--q-ink-2);
+  font-size: var(--q-fs-sm);
+}
+
+.q-card__outcome .q-icon {
+  flex: none;
+  color: var(--q-ink-3);
+}
+
+.q-card__outcome-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Conclusion: always on an open card, written in place. */
+.q-conclusion {
+  margin-top: var(--q-s3);
+  padding-top: var(--q-s3);
+  border-top: 1px solid var(--q-rule);
+  cursor: auto;
+}
+
+.q-conclusion__label {
+  margin-bottom: 4px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-xs);
+  font-weight: var(--q-w-medium);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.q-conclusion__label:lang(zh) {
+  letter-spacing: 0;
+}
+
+.q-conclusion__prompt {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border-radius: var(--q-r2);
+  color: var(--q-ink-4);
+  font-size: var(--q-fs-md);
+  text-align: left;
+  cursor: text;
+}
+
+.q-conclusion__text {
+  margin: 0 -8px;
+  padding: 2px 8px;
+  border-radius: var(--q-r2);
+  cursor: text;
+}
+
+@media (hover: hover) {
+  .q-conclusion__prompt:hover,
+  .q-conclusion__text:hover {
+    background: var(--q-hover);
+  }
+
+  .q-conclusion__prompt:hover {
+    color: var(--q-ink-3);
+  }
+}
+
+.q-conclusion__editor {
+  position: relative;
+  min-height: 1.6em;
 }
 
 /* Small picture beside the preview when the description has one. */
@@ -569,7 +659,7 @@
     width: 40px;
   }
 
-  .q-card__archive {
+  .q-card__discuss {
     color: var(--q-ink-4);
   }
 
@@ -658,7 +748,7 @@
     margin: 0 -2px 0 0;
   }
 
-  .q-card--child > .q-card__actions > .q-card__archive,
+  .q-card--child > .q-card__actions > .q-card__discuss,
   .q-card--child:not(.q-card--open) > .q-card__actions > .q-card__send {
     display: none;
   }

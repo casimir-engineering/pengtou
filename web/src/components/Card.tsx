@@ -14,7 +14,6 @@ import {
   IconPencil,
   IconStar,
   IconTrash,
-  IconArchive,
   IconRestore,
   IconUnnest,
 } from '../icons';
@@ -24,6 +23,7 @@ import { InlineText, Markdown } from './Markdown';
 import { PrioMark, PrioRow, prioLabel } from './Prio';
 import { useDismiss } from './hooks';
 import { useEditorModule } from './LazyEditor';
+import { Conclusion } from './Conclusion';
 import type { MdEditorApi } from '../editor/MdEditor';
 
 type Pop = null | { kind: 'prio' | 'menu'; style: Record<string, string>; up: boolean };
@@ -50,13 +50,13 @@ export function Card({
   subject: s,
   children = [],
   child,
-  archived,
+  done,
 }: {
   subject: Subject;
   children?: Subject[];
   child?: boolean;
-  /** Shown in the board's archive (itself archived, or under an archived parent). */
-  archived?: boolean;
+  /** Shown in the board's Discussed list (itself discussed, or under a discussed parent). */
+  done?: boolean;
 }) {
   const ctx = useList();
   const { store, state, lang, editingId, setEditingId, wide } = ctx;
@@ -84,6 +84,8 @@ export function Card({
   const thumb = !open && description ? firstImage(description) : null;
   const excerpt = !open && description ? excerptMarkdown(description) : '';
   const isOpen = open || editing;
+  // closed discussed cards show what was decided at a glance
+  const outcome = !isOpen && done && view.conclusion.trim() ? excerptMarkdown(view.conclusion.trim().split('\n')[0]).replace(/\\([.)])/g, '$1').slice(0, 160) : '';
 
   useEffect(() => {
     if (!anim) return;
@@ -127,14 +129,14 @@ export function Card({
     if (from) travel(s.id, from);
   };
 
-  /** Off the board into its archive (with undo), or back from it. */
-  const archive = (on: boolean) => {
+  /** Off the board into its Discussed list (with undo), or back from it. */
+  const discuss = (on: boolean) => {
     setPop(null);
     if (editing) setEditingId(null);
     play(on ? 'drop' : 'send');
-    if (!on) return store.archive(s.id, false);
+    if (!on) return store.setDiscussed(s.id, false);
     setAnim('q-card--leave');
-    setTimeout(() => store.archive(s.id, true, () => play('undo')), 180);
+    setTimeout(() => store.setDiscussed(s.id, true, () => play('undo')), 180);
   };
 
   const remove = () => {
@@ -149,7 +151,7 @@ export function Card({
     child && 'q-card--child',
     isOpen && 'q-card--open',
     editing && 'q-card--editing',
-    archived && 'q-card--discussed',
+    done && 'q-card--discussed',
     ctx.dragId === s.id && 'q-card--ghost',
     ctx.dropTarget?.kind === 'card' && ctx.dropTarget.id === s.id && 'q-card--drop-nest',
     anim,
@@ -159,18 +161,18 @@ export function Card({
 
   const toNextLabel = t('card.toNext', ctx.boardVars);
   const toBacklogLabel = t('card.toBacklog', ctx.boardVars);
-  // Backlog cards: → to the next board. Next cards: ✓ talked about, archive it.
+  // Backlog cards: → to the next board. Next cards: ✓ talked about it.
   const primaryLabel = toNext ? toNextLabel : t('card.done');
   const restoreLabel = t('card.restoreTip', { board: ctx.boardName(s.board) });
-  const restorable = archived && s.discussed;
+  const restorable = done && s.discussed;
 
   return (
     <li
       class={cls}
       ref={el}
       data-id={s.id}
-      data-drop={editing || archived ? undefined : 'card:' + s.id}
-      onPointerDown={(e) => !editing && !archived && el.current && pressStart(e as PointerEvent, s.id, el.current)}
+      data-drop={editing || done ? undefined : 'card:' + s.id}
+      onPointerDown={(e) => !editing && el.current && pressStart(e as PointerEvent, s.id, el.current)}
     >
       <button
         type="button"
@@ -206,13 +208,19 @@ export function Card({
           }}
         />
       ) : (
-        <h3 class="q-card__title" lang={view.lang}>
+        <h3
+          class="q-card__title"
+          lang={view.lang}
+          onClick={(e) => {
+            if (!(e.target as Element).closest('a')) setOpen(!open);
+          }}
+        >
           <InlineText text={view.title} people={state.people} me={store.me} />
         </h3>
       )}
 
       <div class="q-card__actions">
-        {!editing && !archived && (
+        {!editing && (
           <>
             <button
               type="button"
@@ -223,15 +231,15 @@ export function Card({
             >
               <IconPencil />
             </button>
-            {toNext && (
+            {toNext && !done && (
               <button
                 type="button"
-                class="q-iconbtn q-card__archive"
-                aria-label={t('card.archive')}
-                data-tip={t('card.archive')}
-                onClick={() => archive(true)}
+                class="q-iconbtn q-card__discuss"
+                aria-label={t('card.markDiscussed')}
+                data-tip={t('card.markDiscussed')}
+                onClick={() => discuss(true)}
               >
-                <IconArchive />
+                <IconCheck />
               </button>
             )}
           </>
@@ -254,12 +262,12 @@ export function Card({
             aria-label={restoreLabel}
             data-tip={restoreLabel}
             data-tip-side="end"
-            onClick={() => archive(false)}
+            onClick={() => discuss(false)}
           >
             <IconRestore />
           </button>
         )}
-        {!editing && !archived && (
+        {!editing && !done && (
           <button
             type="button"
             class="q-iconbtn q-card__send"
@@ -288,7 +296,7 @@ export function Card({
                 return;
               }
               if (toNext) send('next');
-              else archive(true);
+              else discuss(true);
             }}
           >
             {toNext ? <IconArrowRight /> : <IconCheck />}
@@ -296,29 +304,36 @@ export function Card({
         )}
       </div>
 
-      {editing ? (
-        <div class="q-card__body">
-          {editor ? (
-            <editor.CardEditor subject={s} titleRef={titleRef} apiRef={editorApi} onClose={() => setEditingId(null)} />
-          ) : (
-            <div class="q-editor" />
-          )}
-        </div>
-      ) : description ? (
-        <div class="q-card__body" onClick={() => !open && setOpen(true)}>
-          {open ? (
-            <Markdown
-              text={description}
-              people={state.people}
-              me={store.me}
-              lang={view.lang}
-              nodrag
-              onToggleTask={(i) => store.patchSubject(s.id, { description: toggleTask(s.description, i) })}
-            />
-) : excerpt ? (
+      {editing || description || isOpen || outcome ? (
+        <div class="q-card__body" onClick={() => !open && !editing && setOpen(true)}>
+          {editing ? (
+            editor ? (
+              <editor.CardEditor subject={s} titleRef={titleRef} apiRef={editorApi} onClose={() => setEditingId(null)} />
+            ) : (
+              <div class="q-editor" />
+            )
+          ) : open ? (
+            description ? (
+              <Markdown
+                text={description}
+                people={state.people}
+                me={store.me}
+                lang={view.lang}
+                nodrag
+                onToggleTask={(i) => store.patchSubject(s.id, { description: toggleTask(s.description, i) })}
+              />
+            ) : null
+          ) : excerpt ? (
             <Markdown class="md--clamp" text={excerpt} people={state.people} me={store.me} lang={view.lang} />
           ) : null}
           {thumb && <img class="q-card__thumb" src={thumb} alt="" loading="lazy" decoding="async" />}
+          {outcome && (
+            <div class="q-card__outcome" lang={view.lang}>
+              <IconCheck class="q-icon--sm" />
+              <span class="q-card__outcome-text">{outcome}</span>
+            </div>
+          )}
+          {isOpen && <Conclusion subject={s} shown={view.conclusion} lang={view.lang} />}
         </div>
       ) : null}
 
@@ -350,7 +365,7 @@ export function Card({
         </div>
       )}
 
-      {!editing && description ? (
+      {!editing ? (
         <button
           type="button"
           class="q-iconbtn q-card__more"
@@ -365,7 +380,7 @@ export function Card({
       {children.length > 0 && (
         <ol class="q-card__children">
           {children.map((c) => (
-            <Card key={c.id} subject={c} child archived={archived} />
+            <Card key={c.id} subject={c} child done={done} />
           ))}
         </ol>
       )}
@@ -398,7 +413,7 @@ export function Card({
             }}
           />
           <div class="q-pop__sep" />
-          {!editing && !archived && (
+          {!editing && (
             <button
               type="button"
               role="menuitem"
@@ -412,25 +427,25 @@ export function Card({
               <span class="q-pop__text">{t('card.edit')}</span>
             </button>
           )}
-          {!archived && (
+          {!done && (
             <button type="button" role="menuitem" class="q-pop__item" onClick={() => send(toNext ? 'next' : 'backlog')}>
               {toNext ? <IconArrowRight /> : <IconArrowLeft />}
               <span class="q-pop__text">{toNext ? toNextLabel : toBacklogLabel}</span>
             </button>
           )}
-          {!archived && (
-            <button type="button" role="menuitem" class="q-pop__item" onClick={() => archive(true)}>
-              <IconArchive />
-              <span class="q-pop__text">{t('card.archive')}</span>
+          {!done && (
+            <button type="button" role="menuitem" class="q-pop__item" onClick={() => discuss(true)}>
+              <IconCheck />
+              <span class="q-pop__text">{t('card.markDiscussed')}</span>
             </button>
           )}
           {restorable && (
-            <button type="button" role="menuitem" class="q-pop__item" onClick={() => archive(false)}>
+            <button type="button" role="menuitem" class="q-pop__item" onClick={() => discuss(false)}>
               <IconRestore />
               <span class="q-pop__text">{restoreLabel}</span>
             </button>
           )}
-          {s.parentId && !archived && (
+          {s.parentId && !done && (
             <button
               type="button"
               role="menuitem"

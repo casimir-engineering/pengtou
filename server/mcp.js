@@ -13,7 +13,7 @@ const PRIO = { type: 'integer', minimum: 0, maximum: 4, description: '0 none, 1 
 const TOOLS = [
   {
     name: 'get_list',
-    description: 'The whole list: its name, the people (with ids) and every subject with board, priority, sub-subjects (parentId), discussed (= archived) and translation (tr). list.boards holds the current labels of the boards.',
+    description: 'The whole list: its name, the people (with ids) and every subject with board, priority, sub-subjects (parentId), discussed flag, conclusion and translation (tr). list.boards holds the current labels of the boards.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
   },
@@ -35,11 +35,12 @@ const TOOLS = [
   },
   {
     name: 'update_subject',
-    description: 'Change any of a subject\'s title, description, board, priority, parentId (null takes it out of its parent) or discussed (true archives it).',
+    description: 'Change any of a subject\'s title, description, board, priority, parentId (null takes it out of its parent), discussed or conclusion (what was decided, Markdown).',
     inputSchema: {
       type: 'object', required: ['id'],
       properties: {
         id: ID, by: BY, title: { type: 'string', minLength: 1, maxLength: 200 }, description: { type: 'string', maxLength: 50000 },
+        conclusion: { type: 'string', maxLength: 20000 },
         board: BOARD, priority: PRIO, parentId: { type: ['string', 'null'] }, discussed: { type: 'boolean' },
       },
     },
@@ -61,8 +62,8 @@ const TOOLS = [
   },
   {
     name: 'mark_discussed',
-    description: 'Archive a subject once it has been talked about, or to set it aside: it leaves its board, with its sub-subjects, and waits in the board\'s archive. discussed: false brings it back.',
-    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, discussed: { type: 'boolean', default: true }, by: BY } },
+    description: 'Mark a subject as discussed once it has been talked about (it moves, with its sub-subjects, to the board\'s Discussed list), optionally with its conclusion: what was decided (Markdown). discussed: false puts it back on its board.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, discussed: { type: 'boolean', default: true }, conclusion: { type: 'string', maxLength: 20000 }, by: BY } },
   },
   {
     name: 'delete_subject',
@@ -91,7 +92,7 @@ async function callTool(store, key, name, a) {
       return { subject: await store.addSubject(key, { title: a.title, description: a.description, board: a.board, priority: a.priority, parentId: a.parentId, parentTitle: a.parentTitle }, a.by) };
     case 'update_subject': {
       const body = {};
-      for (const f of ['title', 'description', 'board', 'priority', 'parentId', 'discussed']) if (a[f] !== undefined) body[f] = a[f];
+      for (const f of ['title', 'description', 'conclusion', 'board', 'priority', 'parentId', 'discussed']) if (a[f] !== undefined) body[f] = a[f];
       return { subject: await store.updateSubject(key, str(a.id) || '', body, a.by) };
     }
     case 'move_subject':
@@ -107,7 +108,7 @@ async function callTool(store, key, name, a) {
       return { subject: await store.updateSubject(key, str(a.id) || '', { parentId }, a.by) };
     }
     case 'mark_discussed':
-      return { subject: await store.updateSubject(key, str(a.id) || '', { discussed: a.discussed ?? true }, a.by) };
+      return { subject: await store.updateSubject(key, str(a.id) || '', { discussed: a.discussed ?? true, ...(a.conclusion !== undefined ? { conclusion: a.conclusion } : {}) }, a.by) };
     case 'delete_subject':
       await store.deleteSubject(key, str(a.id) || '');
       return { deleted: a.id };

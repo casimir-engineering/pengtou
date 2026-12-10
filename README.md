@@ -20,8 +20,10 @@ Live at **https://pengtou.meerkat.orgabots.com**
 6. Send a subject to the next meeting with its arrow button, or drag it there. Drop a card on another card to
    make it a sub-subject, or type `/subtalk` when adding one.
 7. On the next-meeting board the arrow is a check: press it once you've talked about a subject and it
-   goes to the archive. Any subject can also be archived from its card. The archive sits folded at the
-   bottom of each board, and subjects can be brought back from it.
+   moves to **Discussed**, folded at the bottom of the board. Any subject can be marked as discussed from
+   its card. Discussed subjects still open, edit and drag like any other, and can be brought back.
+8. Every subject has a **Conclusion** you can write at any time, under its description. Discussed
+   subjects show its first line when folded.
 
 Also:
 
