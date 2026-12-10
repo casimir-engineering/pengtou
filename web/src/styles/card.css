@@ -169,9 +169,14 @@
   min-width: 0;
 }
 
-/* Collapsed: the whole preview is the "open" target. */
+/* Collapsed: the whole card is the "open" target. */
+.q-card:not(.q-card--open),
 .q-card:not(.q-card--open) > .q-card__body {
   cursor: pointer;
+}
+
+.q-card--open {
+  cursor: auto;
 }
 
 /* Description, outcome and conclusion stack; a closed card's thumbnail sits beside its preview. */

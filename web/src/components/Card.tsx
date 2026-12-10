@@ -46,6 +46,8 @@ function travel(id: string, from: DOMRect) {
   );
 }
 
+const CARD_CONTROLS = 'button, a, input, textarea, select, label, [contenteditable], .cm-editor, .q-pop';
+
 export function Card({
   subject: s,
   children = [],
@@ -173,6 +175,12 @@ export function Card({
       data-id={s.id}
       data-drop={editing || done ? undefined : 'card:' + s.id}
       onPointerDown={(e) => !editing && el.current && pressStart(e as PointerEvent, s.id, el.current)}
+      onClick={(e) => {
+        // A click anywhere on a closed card opens it; controls, links and its sub-subjects keep their own clicks.
+        const target = e.target as Element;
+        if (open || editing || target.closest(CARD_CONTROLS) || target.closest('.q-card') !== el.current) return;
+        setOpen(true);
+      }}
     >
       <button
         type="button"
@@ -212,7 +220,8 @@ export function Card({
           class="q-card__title"
           lang={view.lang}
           onClick={(e) => {
-            if (!(e.target as Element).closest('a')) setOpen(!open);
+            // closed: the card's own click opens it; open: the title folds it again
+            if (open && !(e.target as Element).closest('a')) setOpen(false);
           }}
         >
           <InlineText text={view.title} people={state.people} me={store.me} />
@@ -305,7 +314,7 @@ export function Card({
       </div>
 
       {editing || description || isOpen || outcome ? (
-        <div class="q-card__body" onClick={() => !open && !editing && setOpen(true)}>
+        <div class="q-card__body">
           {editing ? (
             editor ? (
               <editor.CardEditor subject={s} titleRef={titleRef} apiRef={editorApi} onClose={() => setEditingId(null)} />
