@@ -9,7 +9,8 @@ import { Avatar } from './Avatar';
 
 type Mode = 'choose' | 'new' | 'me';
 
-/** "Who are you?" on a first visit, "You" from the header avatar, "New person" from either. */
+/** "Who are you?" on a first visit; from the header avatar, the people of the list: pick who is
+ *  writing, change a name or picture, add someone. The device only remembers the last one picked. */
 export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => void; first: boolean }) {
   const { store, state } = useList();
   const me = store.person(store.me);
@@ -25,7 +26,7 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
   useEffect(() => {
     if (mode === 'new') requestAnimationFrame(() => nameInput.current?.focus());
     if (mode === 'me') setName(me?.name || '');
-  }, [mode]);
+  }, [mode, me?.id]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onDone(store.me);
@@ -56,7 +57,11 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
     try {
       const p = await store.addPerson(n, avatar);
       store.setMe(p.id);
-      onDone(p.id);
+      if (first) return onDone(p.id);
+      // added from the people list: stay there, with the new person selected
+      setBusy(false);
+      setName(p.name);
+      setMode('me');
     } catch (err: any) {
       setError(err?.message || t('toast.saveFailed'));
       setBusy(false);
@@ -69,15 +74,22 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
   };
 
   const choose = (p: Person) => {
+    if (mode === 'me') rename();
     store.setMe(p.id);
-    onDone(p.id);
+    // on a first visit picking a name is all there is to do; in the people list the sheet stays open
+    if (mode !== 'me') onDone(p.id);
   };
 
   const people = (
     <ul class="q-people">
       {state.people.map((p) => (
         <li key={p.id}>
-          <button type="button" class={'q-person' + (p.id === store.me ? ' q-person--me' : '')} onClick={() => choose(p)}>
+          <button
+            type="button"
+            class={'q-person' + (p.id === store.me ? ' q-person--me' : '')}
+            aria-pressed={p.id === store.me}
+            onClick={() => choose(p)}
+          >
             <Avatar person={p} size="lg" />
             <span class="q-person__name" lang={langAttr(p.name)}>
               {p.name}
@@ -190,7 +202,7 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
                 </button>
               )}
               <button type="submit" form="q-newperson" class="q-btn q-btn--primary" disabled={!name.trim() || busy}>
-                {t('who.join')}
+                {first ? t('who.join') : t('who.add')}
               </button>
             </div>
           </>
@@ -204,6 +216,8 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
               </h2>
               {closeBtn}
             </div>
+            {people}
+            <div class="q-sheet__rule" />
             <form
               class="q-newperson"
               onSubmit={(e) => {
@@ -234,9 +248,6 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
               />
               {fileInput}
             </form>
-            <div class="q-sheet__rule" />
-            <p class="q-sheet__label">{t('who.someoneElse')}</p>
-            {people}
           </>
         )}
       </div>
