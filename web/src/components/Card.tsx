@@ -444,7 +444,7 @@ export function Card({
 
       {!editing && (
         <div class="q-card__foot">
-          <span class="q-card__by">
+          <span class="q-card__by" data-person={author?.id}>
             <Avatar person={author} size="xs" />
             <span class="q-card__by-name" lang={author ? langAttr(author.name) : undefined}>
               {author?.name}

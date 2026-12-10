@@ -14,7 +14,7 @@ interface Shown {
 }
 
 /**
- * The face behind a name in the text. Pointing at a mention (or a long press) shows the person's
+ * The face behind a name, in the text or as a card's author. Pointing at it (or a long press) shows the person's
  * picture above it; a click keeps it there, bigger, where it can be changed; a click elsewhere closes it.
  */
 export function MentionBubble() {
@@ -28,7 +28,7 @@ export function MentionBubble() {
 
   useEffect(() => {
     const mention = (t: EventTarget | null) => {
-      const el = t instanceof Element ? t.closest('.q-mention[data-person]') : null;
+      const el = t instanceof Element ? t.closest('.q-mention[data-person], .q-card__by[data-person]') : null;
       return el && !el.closest('.cm-editor, .q-drag') ? el : null;
     };
     const show = (chip: Element, pinned: boolean) => setShown({ id: chip.getAttribute('data-person') || '', chip, pinned });

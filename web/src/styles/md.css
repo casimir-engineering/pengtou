@@ -403,7 +403,8 @@
   box-decoration-break: clone;
 }
 
-.q-mention[data-person] {
+.q-mention[data-person],
+.q-card__by[data-person] {
   cursor: pointer;
 }
 
