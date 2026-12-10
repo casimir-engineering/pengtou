@@ -26,7 +26,9 @@ async function call<T>(method: string, path: string, body?: unknown, raw?: Blob)
     payload = JSON.stringify(body);
     headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(path, { method, headers, body: payload, credentials: 'same-origin' });
+  // Small writes are allowed to finish even if the page is closing or reloading.
+  const keepalive = typeof payload === 'string' && payload.length < 30000;
+  const res = await fetch(path, { method, headers, body: payload, credentials: 'same-origin', keepalive });
   if (res.status === 204) return undefined as T;
   let data: any = null;
   try {

@@ -75,10 +75,14 @@ function reloadWhenIdle() {
   if (reloading) return;
   reloading = true;
   const go = () => {
-    const a = document.activeElement;
-    const writing = !!document.querySelector('.q-card--editing, .q-conclusion--writing, .q-sheet, .q-dragging') ||
-      (a instanceof HTMLInputElement && a.value !== '') || a instanceof HTMLTextAreaElement;
-    if (writing) return void setTimeout(go, 4000);
+    // Anything being written anywhere on the page, focused or not, holds the reload back.
+    const busy =
+      !!document.querySelector('.cm-editor, .q-composer--open, .q-card--editing, .q-conclusion--writing, .q-sheet, .q-dragging, .q-pop') ||
+      Array.from(document.querySelectorAll('input, textarea')).some((n) => {
+        const f = n as HTMLInputElement;
+        return f.type !== 'file' && f.type !== 'hidden' && f.type !== 'checkbox' && (f.value !== '' || f === document.activeElement);
+      });
+    if (busy) return void setTimeout(go, 4000);
     location.reload();
   };
   setTimeout(go, 800);
@@ -174,7 +178,7 @@ export class ListStore {
     this.es?.close();
     const es = new EventSource(api.eventsUrl(this.key));
     this.es = es;
-    es.addEventListener('build', (ev) => {
+    es.addEventListener('version', (ev) => {
       const b = String((ev as MessageEvent).data || '');
       if (!build) build = b;
       else if (b && b !== build) reloadWhenIdle();

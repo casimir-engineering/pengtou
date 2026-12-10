@@ -36,6 +36,19 @@ export function Conclusion({ subject: s, shown, lang }: { subject: Subject; show
     if (!writing) saved.current = s.conclusion;
   }, [s.conclusion, writing]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // the page is going away (reload, tab closed, phone switching apps): send what was typed
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    const flush = () => saveRef.current();
+    const hidden = () => document.visibilityState === 'hidden' && saveRef.current();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, []);
 
   const addPictures = async (files: File[], at?: number) => {
     for (const f of files) {

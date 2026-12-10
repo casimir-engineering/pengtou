@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Board, Subject } from '../types';
 import { langAttr, t } from '../lib/i18n';
 import { COMMANDS, type Command, matchPeople, matchSubjects, tokenAt } from '../lib/suggest';
 import { downsize, imageFiles } from '../lib/images';
 import { showToast } from '../lib/toast';
 import { boardTree } from '../lib/order';
+import { getItem, setItem } from '../lib/local';
 import { IconImage, IconNest, IconPlus, IconX } from '../icons';
 import { displayed, useList } from './context';
 import { Avatar } from './Avatar';
@@ -12,6 +13,14 @@ import { Match, Pop, type PopRow } from './Pop';
 import { PrioMark, prioLabel } from './Prio';
 import { preloadEditor, useEditorModule } from './LazyEditor';
 import type { MdEditorApi } from '../editor/MdEditor';
+
+interface Draft {
+  title: string;
+  desc: string;
+  target: Board | null;
+  priority: number;
+  parentId: string | null;
+}
 
 type Mode =
   | null
@@ -24,12 +33,20 @@ const CMD_PRIO: Partial<Record<Command, number>> = { p1: 1, p2: 2, p3: 3, urgent
 
 export function Composer({ board }: { board: Board }) {
   const { store, state, lang, requireMe, boardVars } = useList();
-  const [title, setTitle] = useState('');
-  const [desc, setDesc] = useState('');
+  // A subject being written is kept on this device until it is added or cleared, so a reload,
+  // a closed tab or a crash never loses it.
+  const draftKey = `draft:${state.list.key}:${board}`;
+  const draft = useRef(getItem<Draft | null>(draftKey, null)).current;
+  const [title, setTitle] = useState(draft?.title || '');
+  const [desc, setDesc] = useState(draft?.desc || '');
   const [descFocus, setDescFocus] = useState(false);
-  const [target, setTarget] = useState<Board | null>(null);
-  const [priority, setPriority] = useState(0);
-  const [parent, setParent] = useState<Subject | null>(null);
+  const [target, setTarget] = useState<Board | null>(draft?.target || null);
+  const [priority, setPriority] = useState(draft?.priority || 0);
+  const [parent, setParent] = useState<Subject | null>(() => (draft?.parentId && state.subjects.find((x) => x.id === draft.parentId)) || null);
+  useEffect(() => {
+    const d: Draft = { title, desc, target, priority, parentId: parent?.id || null };
+    setItem(draftKey, title || desc.trim() || target || priority || parent ? d : null);
+  }, [title, desc, target, priority, parent]);
   const [mode, setMode] = useState<Mode>(null);
   const [active, setActive] = useState(0);
   const [uploading, setUploading] = useState(0);

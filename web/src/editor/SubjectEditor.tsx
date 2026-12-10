@@ -82,6 +82,18 @@ export function CardEditor(props: {
     };
   }, []);
 
+  // the page is going away (reload, tab closed, phone switching apps): send what was typed
+  useEffect(() => {
+    const flush = () => save();
+    const hidden = () => document.visibilityState === 'hidden' && save();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, []);
+
   // a click or tap outside the card closes the editor
   useEffect(() => {
     const down = (e: Event) => {

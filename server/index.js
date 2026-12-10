@@ -202,7 +202,7 @@ function events(req, res, key) {
     'X-Accel-Buffering': 'no',
   });
   res.socket?.setNoDelay(true);
-  res.write(`retry: 3000\n\nevent: build\ndata: ${BUILD}\n\nevent: state\ndata: ${JSON.stringify(l)}\n\n`);
+  res.write(`retry: 3000\n\nevent: version\ndata: ${BUILD}\n\nevent: state\ndata: ${JSON.stringify(l)}\n\n`);
   const off = store.subscribe(key, (data) => res.write(`event: state\ndata: ${data}\n\n`));
   const ping = setInterval(() => res.write(': ping\n\n'), 25000);
   const close = () => { clearInterval(ping); off(); };
