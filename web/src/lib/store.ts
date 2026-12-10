@@ -67,6 +67,23 @@ function removeSubject(s: ListState, id: string): ListState {
   );
 }
 
+// The build of the page the server had when this page loaded. When the server comes back with
+// another one, the page reloads itself, but never while something is being written.
+let build = '';
+let reloading = false;
+function reloadWhenIdle() {
+  if (reloading) return;
+  reloading = true;
+  const go = () => {
+    const a = document.activeElement;
+    const writing = !!document.querySelector('.q-card--editing, .q-conclusion--writing, .q-sheet, .q-dragging') ||
+      (a instanceof HTMLInputElement && a.value !== '') || a instanceof HTMLTextAreaElement;
+    if (writing) return void setTimeout(go, 4000);
+    location.reload();
+  };
+  setTimeout(go, 800);
+}
+
 export class ListStore {
   key: string;
   base: ListState | null = null;
@@ -157,6 +174,11 @@ export class ListStore {
     this.es?.close();
     const es = new EventSource(api.eventsUrl(this.key));
     this.es = es;
+    es.addEventListener('build', (ev) => {
+      const b = String((ev as MessageEvent).data || '');
+      if (!build) build = b;
+      else if (b && b !== build) reloadWhenIdle();
+    });
     es.addEventListener('state', (ev) => {
       try {
         this.setBase(JSON.parse((ev as MessageEvent).data));

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, join, extname, sep } from 'node:path';
@@ -186,6 +187,11 @@ function serveUpload(req, res, key, name) {
 
 // ---- live updates -------------------------------------------------------------------
 
+// Which build of the page this server serves. An open page that learns of another one reloads itself.
+const BUILD = (() => {
+  try { return createHash('sha1').update(readFileSync(join(WEB, 'index.html'))).digest('hex').slice(0, 12); } catch { return 'none'; }
+})();
+
 function events(req, res, key) {
   const l = store.get(key);
   if (store.listenerCount() >= MAX_SSE) throw new HttpError(503, 'busy', 'Too many live connections; try again later.');
@@ -196,7 +202,7 @@ function events(req, res, key) {
     'X-Accel-Buffering': 'no',
   });
   res.socket?.setNoDelay(true);
-  res.write(`retry: 3000\n\nevent: state\ndata: ${JSON.stringify(l)}\n\n`);
+  res.write(`retry: 3000\n\nevent: build\ndata: ${BUILD}\n\nevent: state\ndata: ${JSON.stringify(l)}\n\n`);
   const off = store.subscribe(key, (data) => res.write(`event: state\ndata: ${data}\n\n`));
   const ping = setInterval(() => res.write(': ping\n\n'), 25000);
   const close = () => { clearInterval(ping); off(); };

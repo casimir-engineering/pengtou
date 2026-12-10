@@ -48,13 +48,17 @@ let press: Press | null = null;
 const NO_DRAG = 'button, a, input, textarea, select, label, [contenteditable], .cm-editor, .q-pop, [data-nodrag]';
 // With a mouse, text is for selecting: a press on the words themselves never picks the card up.
 const TEXT = '.q-card__title, .md, .q-card__outcome-text';
-function onText(e: PointerEvent, t: Element): boolean {
-  const box = t.closest(TEXT);
-  if (!box) return false;
+function onText(e: PointerEvent, t: Element, card: HTMLElement): boolean {
+  // a description is text all over: a selection may start in its margins or between its lines
+  if (t.closest(TEXT) && !t.closest('.q-card__title')) return true;
+  // a title: its lines, plus some room before the first letter and after the last one, where a
+  // selection naturally starts (that room may belong to the card, not to the title itself)
+  const title = card.querySelector(':scope > .q-card__title');
+  if (!title) return false;
   const range = document.createRange();
-  range.selectNodeContents(box);
+  range.selectNodeContents(title);
   for (const r of Array.from(range.getClientRects())) {
-    if (e.clientX >= r.left - 2 && e.clientX <= r.right + 2 && e.clientY >= r.top && e.clientY <= r.bottom) return true;
+    if (e.clientX >= r.left - 20 && e.clientX <= r.right + 20 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) return true;
   }
   return false;
 }
@@ -72,7 +76,7 @@ export function pressStart(e: PointerEvent, id: string, el: HTMLElement) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const t = e.target as Element | null;
   if (t && t.closest(NO_DRAG)) return;
-  if (t && e.pointerType !== 'touch' && onText(e, t)) return;
+  if (t && e.pointerType !== 'touch' && t.closest('.q-card') === el && onText(e, t, el)) return;
   // a press on a sub-subject belongs to the sub-subject, not to its parent
   if (t && t.closest('.q-card') !== el) return;
   press = {
