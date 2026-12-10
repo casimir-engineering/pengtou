@@ -9,8 +9,9 @@
   z-index: 70;
   min-width: 220px;
   max-width: min(340px, calc(100vw - 24px));
-  max-height: min(320px, 50vh);
-  overflow-y: auto;
+  max-height: min(360px, 70vh);
+  overflow: hidden auto;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   padding: 6px;
   border-radius: var(--q-r3);
@@ -20,6 +21,10 @@
   line-height: 1.35;
   transform-origin: top left;
   animation: q-pop-in var(--q-t1) var(--q-ease);
+}
+
+.q-pop::-webkit-scrollbar {
+  display: none;
 }
 
 .q-pop--up {

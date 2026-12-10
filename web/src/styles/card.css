@@ -736,6 +736,49 @@
   }
 }
 
+/* ---- Wide screens: only the menu stays beside the title ---------------------------------------- */
+
+/* The check and the arrow sit in the bottom bar, before the fold arrow, so the title keeps the
+   same width whether it is being read or edited. */
+@media (min-width: 760px) {
+  .q-card:not(.q-card--child) {
+    grid-template-columns: var(--q-margin) minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "prio title title title actions"
+      ".    body  body  body  body"
+      ".    foot  act1  act2  more"
+      "kids kids  kids  kids  kids"
+      "hint hint  hint  hint  hint";
+  }
+
+  .q-card:not(.q-card--child) > .q-card__actions {
+    display: contents;
+  }
+
+  .q-card:not(.q-card--child) > .q-card__actions > .q-card__menu {
+    grid-area: actions;
+    margin: -5px -4px -5px var(--q-s2);
+  }
+
+  .q-card:not(.q-card--child) > .q-card__actions > .q-card__discuss,
+  .q-card:not(.q-card--child) > .q-card__actions > .q-card__send,
+  .q-card:not(.q-card--child) > .q-card__actions > .q-card__restore {
+    align-self: end;
+    width: 28px;
+    height: 28px;
+    margin: 0 2px -2px 0;
+  }
+
+  .q-card:not(.q-card--child) > .q-card__actions > .q-card__discuss {
+    grid-area: act1;
+  }
+
+  .q-card:not(.q-card--child) > .q-card__actions > .q-card__send,
+  .q-card:not(.q-card--child) > .q-card__actions > .q-card__restore {
+    grid-area: act2;
+  }
+}
+
 /* ---- Phone ----------------------------------------------------------------------------------- */
 
 @media (max-width: 759.98px) {
