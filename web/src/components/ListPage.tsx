@@ -89,7 +89,7 @@ export function ListPage({ listKey }: { listKey: string }) {
         // discussed itself, or shown under a discussed parent
         const done = s.discussed || !!parent?.discussed;
         const home = parent ? parent.board : s.board;
-        if (tgt.kind === 'done') return !(s.discussed && home === tgt.board);
+        if (tgt.kind === 'done') return !s.discussed;
         if (tgt.kind === 'card') {
           if (tgt.id === id) return false;
           const target = store.subject(tgt.id);
@@ -105,8 +105,8 @@ export function ListPage({ listKey }: { listKey: string }) {
         const parent = s.parentId ? store.subject(s.parentId) : undefined;
         const done = s.discussed || !!parent?.discussed;
         if (tgt.kind === 'done') {
-          // onto a board's Discussed row: talked about, on that board
-          store.setDiscussed(id, true, () => play('undo'), (parent ? parent.board : s.board) === tgt.board ? {} : { board: tgt.board });
+          // onto the Discussed row: talked about; it remembers the board it came from
+          store.setDiscussed(id, true, () => play('undo'));
           play('drop');
         } else if (tgt.kind === 'card') {
           play('nest');

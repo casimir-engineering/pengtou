@@ -1,5 +1,5 @@
 // Pointer-based drag and drop for subject cards.
-// Mouse/pen: drag starts after a small move. Touch: after a ~350 ms press without moving; moving
+// Mouse/pen: drag starts after a small move, from anywhere but the text (which stays selectable). Touch: after a ~350 ms press without moving; moving
 // earlier lets the page scroll as usual. Drop targets carry data-drop="board:<b>" | "card:<id>" | "tab:<b>".
 import type { Board } from '../types';
 import { play } from '../sound';
@@ -46,6 +46,19 @@ interface Press {
 let press: Press | null = null;
 
 const NO_DRAG = 'button, a, input, textarea, select, label, [contenteditable], .cm-editor, .q-pop, [data-nodrag]';
+// With a mouse, text is for selecting: a press on the words themselves never picks the card up.
+const TEXT = '.q-card__title, .md, .q-card__outcome-text';
+function onText(e: PointerEvent, t: Element): boolean {
+  const box = t.closest(TEXT);
+  if (!box) return false;
+  const range = document.createRange();
+  range.selectNodeContents(box);
+  for (const r of Array.from(range.getClientRects())) {
+    if (e.clientX >= r.left - 2 && e.clientX <= r.right + 2 && e.clientY >= r.top && e.clientY <= r.bottom) return true;
+  }
+  return false;
+}
+
 const MOUSE_SLOP = 6;
 const TOUCH_SLOP = 9;
 const LONG_PRESS = 350;
@@ -59,6 +72,7 @@ export function pressStart(e: PointerEvent, id: string, el: HTMLElement) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const t = e.target as Element | null;
   if (t && t.closest(NO_DRAG)) return;
+  if (t && e.pointerType !== 'touch' && onText(e, t)) return;
   // a press on a sub-subject belongs to the sub-subject, not to its parent
   if (t && t.closest('.q-card') !== el) return;
   press = {
@@ -175,7 +189,6 @@ function hitTest() {
   p.targetEl = el;
   p.target = target;
   if (changed) {
-    p.card?.classList.toggle('q-card--over', !!target);
     handler.onTargetChange?.(target);
   }
 }

@@ -435,15 +435,15 @@ export class Store {
     }, TRANSLATE_DELAY));
   }
 
-  /** A failed translation is tried again a few times, a minute apart. */
+  /** A failed translation is tried again: soon at first, then further apart. */
   retry(key, target, attempt) {
-    if (attempt >= 3) return;
+    if (attempt >= 6) return;
     const k = `${key}/${target}`;
     if (this.pending.has(k)) return;
     this.pending.set(k, setTimeout(() => {
       this.pending.delete(k);
       this.enqueue(() => this.translateTarget(key, target, attempt + 1));
-    }, 60000));
+    }, [5000, 15000, 60000, 300000, 900000, 3600000][attempt]));
   }
 
   enqueue(job) {

@@ -182,18 +182,41 @@
   cursor: auto;
 }
 
-/* Open: the title area is a band across the top of the card, set apart by a faint fill and a hairline.
-   A click on it folds the card again. It is drawn behind the title and the buttons. */
+/* The same hairline as the one above "Conclusion", on the same column: title, description and
+   conclusion read as three parts of one sheet. Pointed at, the line darkens. */
+/* The text column stops where the description does (the body's right inset). */
+.q-card--open:not(.q-card--child) {
+  --q-head-end: var(--q-s2);
+}
+
+@media (max-width: 759.98px) {
+  .q-card--open:not(.q-card--child) {
+    --q-head-end: 4px;
+  }
+}
+
 .q-card--open:not(.q-card--child)::before {
   content: "";
   grid-row: 1;
   grid-column: 1 / -1;
   align-self: stretch;
-  margin: calc(-1 * var(--q-card-pt)) calc(-1 * var(--q-card-pr)) -10px calc(-1 * var(--q-card-pl));
-  border-bottom: 1px solid var(--q-rule);
-  border-radius: var(--q-r-card) var(--q-r-card) 0 0;
-  background: var(--q-hover);
-  transition: background-color var(--q-t1);
+  margin: calc(-1 * var(--q-card-pt)) calc(-1 * var(--q-card-pr)) -12px calc(-1 * var(--q-card-pl));
+  --q-head-x: calc(var(--q-card-pl) + var(--q-margin));
+  background: linear-gradient(var(--q-rule), var(--q-rule)) no-repeat var(--q-head-x) 100% /
+    calc(100% - var(--q-head-x) - var(--q-card-pr) - var(--q-head-end)) 1px;
+}
+
+.q-card--open:not(.q-card--child)::after {
+  content: "";
+  grid-row: 1;
+  grid-column: 2 / -1;
+  align-self: end;
+  height: 1px;
+  margin: 0 var(--q-head-end) -12px 0;
+  background: var(--q-rule);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--q-t2);
 }
 
 .q-card--open:not(.q-card--child):not(.q-card--editing)::before,
@@ -202,19 +225,19 @@
 }
 
 @media (hover: hover) {
-  .q-card--open:not(.q-card--child):not(.q-card--editing):hover::before {
-    background: var(--q-press);
+  .q-card--open:not(.q-card--child):not(.q-card--editing):hover::after {
+    opacity: 1;
   }
 
-  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__body:hover)::before,
-  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__foot:hover)::before,
-  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__children:hover)::before {
-    background: var(--q-hover);
+  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__body:hover)::after,
+  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__foot:hover)::after,
+  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__children:hover)::after {
+    opacity: 0;
   }
 }
 
 .q-card--open:not(.q-card--child) > .q-card__body {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 /* The open description: a click in the text edits it. */
@@ -579,8 +602,7 @@
   border-radius: var(--q-r-card);
   background: var(--q-sheet);
   box-shadow: var(--q-shadow-lift);
-  transform: rotate(-1.4deg) scale(1.025);
-  animation: q-lift var(--q-t2) var(--q-ease);
+  opacity: 0.72;
 }
 
 .q-card--dragging > .q-card__actions,
@@ -588,15 +610,46 @@
   visibility: hidden;
 }
 
-/* Hovering a place where letting go does something: the card straightens, ready to land. */
-.q-card--dragging.q-card--over {
-  transform: rotate(0deg) scale(1.01);
-}
 
 /* Target: "let go and it becomes a sub-subject of this card". */
 .q-card--drop-nest {
   background: var(--q-sheet);
   box-shadow: var(--q-shadow-nest);
+  outline: 2px solid var(--q-accent);
+  outline-offset: -2px;
+}
+
+/* Where the card in the hand will land on a board: a bar between two cards. It takes no room,
+   so nothing moves under the pointer. */
+.q-slot {
+  position: relative;
+  height: 0;
+  margin-bottom: -10px;
+  list-style: none;
+  pointer-events: none;
+}
+
+.q-slot::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--q-accent);
+}
+
+.q-board__list:has(> .q-slot:only-child) {
+  margin-top: 0;
+}
+
+.q-slot:only-child {
+  margin-bottom: 0;
+}
+
+.q-slot:only-child::before {
+  top: 8px;
 }
 
 .q-card__nest-hint {
@@ -644,12 +697,6 @@
   pointer-events: none;
 }
 
-@keyframes q-lift {
-  from {
-    transform: rotate(0deg) scale(1);
-    box-shadow: var(--q-shadow-slip);
-  }
-}
 
 @keyframes q-settle {
   from {
@@ -675,7 +722,7 @@
 @keyframes q-leave-right {
   to {
     opacity: 0;
-    transform: translateX(46%) rotate(1.5deg);
+    transform: translateX(46%);
   }
 }
 

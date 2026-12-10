@@ -200,6 +200,9 @@ export function Card({
         // A click anywhere on a closed card opens it; controls, links and its sub-subjects keep their own clicks.
         const target = e.target as Element;
         if (editing || target.closest(CARD_CONTROLS) || target.closest('.q-card') !== el.current) return;
+        // a click that ends a text selection is not a click on the card
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && el.current?.contains(sel.anchorNode)) return;
         if (!open) return setOpen(true);
         // Open: the title area (the band across the top of the card) folds it again.
         const title = el.current?.querySelector(':scope > .q-card__title');

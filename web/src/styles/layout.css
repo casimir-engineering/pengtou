@@ -335,9 +335,22 @@
   transition: background-color var(--q-t1), box-shadow var(--q-t1);
 }
 
+/* A card is in the hand: Discussed shows itself as a place to drop it. */
+.q-done--armed {
+  box-shadow: inset 0 0 0 1px var(--q-rule-2);
+}
+
+.q-done--armed > .q-done__toggle {
+  min-height: 46px;
+}
+
+.q-done--armed > .q-done__toggle::after {
+  visibility: hidden;
+}
+
 .q-done--drop {
-  background: var(--q-accent-wash);
-  box-shadow: inset 0 0 0 1px var(--q-accent-tint);
+  background: var(--q-accent-tint);
+  box-shadow: inset 0 0 0 2px var(--q-accent);
 }
 
 .q-done--drop > .q-done__toggle {

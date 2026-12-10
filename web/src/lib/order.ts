@@ -15,6 +15,7 @@ export interface Node {
  * true: its Discussed list. A discussed parent takes all its children along; a sub-subject discussed
  * alone shows in that list on its own (and goes back under its parent on restore).
  */
+/** A board's open subjects; with `discussed`, everything talked about, whichever board it came from. */
 export function boardTree(subjects: Subject[], board: Board, discussed = false): Node[] {
   const byId = new Map(subjects.map((s) => [s.id, s]));
   const parentOf = (s: Subject) => {
@@ -26,7 +27,7 @@ export function boardTree(subjects: Subject[], board: Board, discussed = false):
   for (const s of subjects) {
     const p = parentOf(s);
     const home = p ? p.board : s.board;
-    if (home !== board) continue;
+    if (!discussed && home !== board) continue;
     if (!discussed) {
       if (s.discussed || (p && p.discussed)) continue;
       if (p) kids.set(p.id, [...(kids.get(p.id) || []), s]);

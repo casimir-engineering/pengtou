@@ -11,12 +11,18 @@ import { Composer } from './Composer';
 export function Board({ board, renaming, setRenaming }: { board: BoardId; renaming: boolean; setRenaming: (on: boolean) => void }) {
   const { store, state, dropTarget, dragId, boardName, boardVars } = useList();
   const open = boardTree(state.subjects, board);
-  const done = boardTree(state.subjects, board, true);
+  // Everything discussed is kept in one place, under the second board.
+  const done = board === 'next' ? boardTree(state.subjects, board, true) : [];
   const doneKey = `discussed:${state.list.key}:${board}`;
   const [showDone, setShowDone] = useState(() => getItem<boolean>(doneKey, false));
   const dropDone = dropTarget?.kind === 'done' && dropTarget.board === board;
   const input = useRef<HTMLInputElement>(null);
   const drop = dropTarget && dropTarget.kind === 'board' && dropTarget.board === board;
+  // While a card is held over this board, an empty slot shows where it will land:
+  // first among the subjects of the same priority.
+  const held = drop && dragId ? state.subjects.find((x) => x.id === dragId) : undefined;
+  const slotAt = held ? open.filter((n) => n.subject.id !== held.id && n.subject.priority > held.priority).length : -1;
+  const slot = <li class="q-slot" key="q-slot" aria-hidden="true" />;
   const titleId = 'q-board-' + board;
   const name = boardName(board);
   const custom = state.list.boards?.[board]?.name || '';
@@ -76,18 +82,20 @@ export function Board({ board, renaming, setRenaming }: { board: BoardId; renami
         <span class="q-board__count">{open.length}</span>
       </header>
       <Composer board={board} />
-      {open.length > 0 && (
+      {(open.length > 0 || held) && (
         <ol class="q-board__list">
-          {open.map((n) => (
-            <Card key={n.subject.id} subject={n.subject} children={n.children} />
-          ))}
+          {open.flatMap((n, i) => {
+            const card = <Card key={n.subject.id} subject={n.subject} children={n.children} />;
+            return i === slotAt ? [slot, card] : [card];
+          })}
+          {held && slotAt >= open.length && slot}
         </ol>
       )}
       {open.length === 0 && (
         <p class="q-empty">{t(board === 'next' ? 'board.emptyNext' : 'board.emptyBacklog', boardVars)}</p>
       )}
-      {(done.length > 0 || dragId) && (
-        <div class={'q-done' + (dropDone ? ' q-done--drop' : '')} data-drop={'done:' + board}>
+      {board === 'next' && (done.length > 0 || dragId) && (
+        <div class={'q-done' + (dragId ? ' q-done--armed' : '') + (dropDone ? ' q-done--drop' : '')} data-drop={'done:' + board}>
           <button
             type="button"
             class="q-done__toggle"

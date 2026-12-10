@@ -22,10 +22,16 @@ export const otherLang = (l) => (l === 'zh' ? 'en' : 'zh');
 
 async function send(name, url, init) {
   let resp;
-  try {
-    resp = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
-  } catch (e) {
-    throw new Error(`${name}: ${e.cause?.code || e.name || 'request failed'}`); // never the URL: it may hold a key
+  // A name lookup or connection that fails is tried again at once: these are usually momentary.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      resp = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+      break;
+    } catch (e) {
+      const code = e.cause?.code || e.name || 'request failed';
+      if (attempt >= 4 || code === 'TimeoutError') throw new Error(`${name}: ${code}`); // never the URL: it may hold a key
+      await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+    }
   }
   if (resp.status !== 200) throw new Error(`${name}: status ${resp.status}`);
   const ct = resp.headers.get('content-type') || '';
