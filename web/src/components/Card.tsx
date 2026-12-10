@@ -46,6 +46,12 @@ function travel(id: string, from: DOMRect) {
   );
 }
 
+/** The title field is as tall as its text, so a long title shows whole while it is edited. */
+function fitTitle(el: HTMLTextAreaElement) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+
 const CARD_CONTROLS = 'button, a, input, textarea, select, label, [contenteditable], .cm-editor, .q-pop';
 
 export function Card({
@@ -71,11 +77,12 @@ export function Card({
   const prioBtn = useRef<HTMLButtonElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const editorApi = useRef<MdEditorApi | null>(null);
   const tipTimer = useRef<number>();
   const longPressed = useRef(false);
   const editFromText = useRef(false);
+  const editFromTitle = useRef(false);
   useDismiss([popRef, prioBtn, menuBtn], !!pop, () => setPop(null));
 
   const editing = editingId === s.id;
@@ -99,8 +106,18 @@ export function Card({
     if (ctx.settleId === s.id) setAnim('q-card--settle');
   }, [ctx.settleId]);
   useLayoutEffect(() => {
-    if (!editing) return;
-    if (!editFromText.current) return void titleRef.current?.focus();
+    if (!editing) {
+      editFromTitle.current = false;
+      return;
+    }
+    if (titleRef.current) fitTitle(titleRef.current);
+    if (!editFromText.current) {
+      const input = titleRef.current;
+      input?.focus();
+      // from a click on the title: the caret goes to its end, ready to add to it
+      if (input && editFromTitle.current) input.setSelectionRange(input.value.length, input.value.length);
+      return;
+    }
     // the edit started with a click in the description: the caret goes there once the editor is in
     editFromText.current = false;
     let tries = 0;
@@ -219,8 +236,20 @@ export function Card({
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && el.current?.contains(sel.anchorNode)) return;
         if (!open) return setOpen(true);
-        // Open: the title area (the band across the top of the card) folds it again.
+        // Open: a click on the title's words edits the title; the rest of the title area folds the card.
         const title = el.current?.querySelector(':scope > .q-card__title');
+        if (title && title.contains(target) && !target.closest('a')) {
+          const r = document.createRange();
+          r.selectNodeContents(title);
+          const me = e as MouseEvent;
+          const onWords = Array.from(r.getClientRects()).some(
+            (b) => me.clientX >= b.left - 6 && me.clientX <= b.right + 6 && me.clientY >= b.top - 2 && me.clientY <= b.bottom + 2,
+          );
+          if (onWords) {
+            editFromTitle.current = true;
+            return setEditingId(s.id);
+          }
+        }
         if (title && (e as MouseEvent).clientY <= title.getBoundingClientRect().bottom + 10) setOpen(false);
       }}
     >
@@ -237,8 +266,10 @@ export function Card({
       </button>
 
       {editing ? (
-        <input
+        <textarea
           ref={titleRef}
+          rows={1}
+          onInput={(e) => fitTitle(e.target as HTMLTextAreaElement)}
           class="q-card__title-input"
           defaultValue={s.title}
           aria-label={t('card.subject')}
@@ -248,11 +279,14 @@ export function Card({
             if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
+              // leaving the field saves it, while it is still there to be read
+              titleRef.current?.blur();
               setEditingId(null);
             } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
               e.preventDefault();
               editorApi.current?.focus();
             } else if (e.key === 'Escape') {
+              titleRef.current?.blur();
               setEditingId(null);
             }
           }}
@@ -346,7 +380,7 @@ export function Card({
         <div class="q-card__body">
           {editing ? (
             editor ? (
-              <editor.CardEditor subject={s} titleRef={titleRef} apiRef={editorApi} onClose={() => setEditingId(null)} />
+              <editor.CardEditor subject={s} titleRef={titleRef} apiRef={editorApi} titleFirst={editFromTitle.current} onClose={() => setEditingId(null)} />
             ) : (
               <div class="q-editor" />
             )

@@ -13,9 +13,11 @@ export type { MdEditorApi };
 /** Editing a subject in place: the card holds the title field, this is the description and its bar. */
 export function CardEditor(props: {
   subject: Subject;
-  titleRef: { current: HTMLInputElement | null };
+  titleRef: { current: HTMLTextAreaElement | null };
   apiRef: { current: MdEditorApi | null };
   onClose: () => void;
+  /** The edit started on the title: the caret stays there. */
+  titleFirst?: boolean;
 }) {
   const { subject } = props;
   const { store } = useList();
@@ -125,7 +127,7 @@ export function CardEditor(props: {
         people={() => store.view?.people || []}
         me={() => store.me}
         apiRef={props.apiRef}
-        autoFocus
+        autoFocus={!props.titleFirst}
         onChange={later}
         onBlur={save}
         onSubmit={() => closeRef.current()}

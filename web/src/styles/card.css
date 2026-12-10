@@ -224,6 +224,11 @@
   cursor: pointer;
 }
 
+/* The title's words are for editing; the room around them folds the card. */
+.q-card--open:not(.q-card--editing) > .q-card__title > * {
+  cursor: text;
+}
+
 @media (hover: hover) {
   .q-card--open:not(.q-card--child):not(.q-card--editing):hover::after {
     opacity: 1;
@@ -486,6 +491,9 @@
   letter-spacing: var(--q-track);
   resize: none;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  field-sizing: content;
 }
 
 .q-card__title-input:focus {
