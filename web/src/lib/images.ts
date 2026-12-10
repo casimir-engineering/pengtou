@@ -1,6 +1,6 @@
 // Pictures are downsized in the browser before upload.
 
-function loadImage(file: Blob): Promise<HTMLImageElement> {
+export function loadImage(file: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -52,6 +52,20 @@ export async function downsize(file: Blob, max = 1600): Promise<Blob> {
     ctx.fillRect(0, 0, w, h);
   }
   ctx.drawImage(img, 0, 0, w, h);
+  return encode(c);
+}
+
+/** The square of `side` picture pixels starting at (sx, sy), as a size×size picture (never enlarged). */
+export async function squareBlob(img: HTMLImageElement, sx: number, sy: number, side: number, size = 256): Promise<Blob> {
+  const out = Math.max(1, Math.min(size, Math.round(side)));
+  const c = document.createElement('canvas');
+  c.width = out;
+  c.height = out;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, out, out);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
   return encode(c);
 }
 

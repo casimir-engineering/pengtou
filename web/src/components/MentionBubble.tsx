@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { langAttr, t } from '../lib/i18n';
-import { avatarBlob } from '../lib/images';
+import { framePhoto } from './CropSheet';
 import { showToast } from '../lib/toast';
 import { IconPencil } from '../icons';
 import { useList } from './context';
@@ -24,7 +24,6 @@ export function MentionBubble() {
   const cur = useRef<Shown | null>(null);
   cur.current = shown;
   const bubble = useRef<HTMLDivElement>(null);
-  const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const mention = (t: EventTarget | null) => {
@@ -56,7 +55,7 @@ export function MentionBubble() {
       if (chip && chip.matches('.q-mention') && e.pointerType === 'touch') press = window.setTimeout(() => show(chip, false), 380);
       if (!cur.current) return;
       const t = e.target as Node;
-      if (bubble.current?.contains(t) || (chip && chip === cur.current.chip)) return;
+      if (bubble.current?.contains(t) || (chip && chip === cur.current.chip) || (t as Element).closest?.('.q-crop')) return;
       setShown(null);
     };
     const up = () => clearTimeout(press);
@@ -96,12 +95,12 @@ export function MentionBubble() {
   const left = Math.max(6, Math.min(window.innerWidth - size - 6, r.left + r.width / 2 - size / 2));
   const top = above ? r.top - size - gap : r.bottom + gap;
 
-  const pick = async (f: File | undefined) => {
-    if (!f) return;
-    setBusy(true);
+  const pick = async () => {
     try {
-      const url = await store.upload(await avatarBlob(f, 256));
-      await store.updatePerson(person.id, { avatar: url });
+      const r = await framePhoto(store, person);
+      if (!r) return;
+      setBusy(true);
+      await store.updatePerson(person.id, r);
     } catch {
       showToast({ text: t('toast.uploadFailed') });
     } finally {
@@ -131,24 +130,13 @@ export function MentionBubble() {
         class="q-avatar q-face__pic"
         style={pic}
         aria-label={person.avatar ? t('who.changePhoto') : t('who.photo')}
-        onClick={() => file.current?.click()}
+        onClick={pick}
       >
         {face}
         <span class="q-face__edit">
           <IconPencil />
         </span>
       </button>
-      <input
-        ref={file}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(e) => {
-          const input = e.target as HTMLInputElement;
-          pick(input.files?.[0]);
-          input.value = '';
-        }}
-      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Person } from '../types';
 import { langAttr, t } from '../lib/i18n';
-import { avatarBlob } from '../lib/images';
+import { framePhoto } from './CropSheet';
 import { showToast } from '../lib/toast';
 import { IconImage, IconPencil, IconPersonPlus, IconX } from '../icons';
 import { useList } from './context';
@@ -17,9 +17,9 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
   const [mode, setMode] = useState<Mode>(me && !first ? 'me' : state.people.length ? 'choose' : 'new');
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const file = useRef<HTMLInputElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const titleId = 'q-who-title';
 
@@ -34,13 +34,20 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
     return () => document.removeEventListener('keydown', key);
   }, []);
 
-  const pickPhoto = async (f: File | undefined) => {
-    if (!f) return;
-    setBusy(true);
+  // choose a picture (or reframe the one in use) in the framing sheet
+  const pickPhoto = async () => {
     try {
-      const url = await store.upload(await avatarBlob(f, 256));
-      if (mode === 'me' && me) await store.updatePerson(me.id, { avatar: url });
-      else setAvatar(url);
+      if (mode === 'me' && me) {
+        const r = await framePhoto(store, me);
+        if (!r) return;
+        setBusy(true);
+        await store.updatePerson(me.id, r);
+      } else {
+        const r = await framePhoto(store, avatar ? { avatar, photo } : null);
+        if (!r) return;
+        setAvatar(r.avatar);
+        setPhoto(r.photo);
+      }
     } catch {
       showToast({ text: t('toast.uploadFailed') });
     } finally {
@@ -55,7 +62,7 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
     setBusy(true);
     setError('');
     try {
-      const p = await store.addPerson(n, avatar);
+      const p = await store.addPerson(n, avatar, photo);
       store.setMe(p.id);
       if (first) return onDone(p.id);
       // added from the people list: stay there, with the new person selected
@@ -116,19 +123,6 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
     </ul>
   );
 
-  const fileInput = (
-    <input
-      ref={file}
-      type="file"
-      accept="image/*"
-      hidden
-      onChange={(e) => {
-        const input = e.target as HTMLInputElement;
-        pickPhoto(input.files?.[0]);
-        input.value = '';
-      }}
-    />
-  );
 
   const closeBtn = (
     <button type="button" class="q-iconbtn q-sheet__close" aria-label={t('who.close')} onClick={() => onDone(store.me)}>
@@ -165,7 +159,7 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
                 class="q-photo"
                 aria-label={avatar ? t('who.changePhoto') : t('who.photo')}
                 data-tip={avatar ? t('who.changePhoto') : t('who.photo')}
-                onClick={() => file.current?.click()}
+                onClick={pickPhoto}
               >
                 {avatar ? (
                   <>
@@ -193,7 +187,6 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
                 onInput={(e) => setName((e.target as HTMLInputElement).value)}
               />
               <p class="q-newperson__note">{error || t('who.note')}</p>
-              {fileInput}
             </form>
             <div class="q-sheet__actions">
               {(state.people.length > 0 || !first) && (
@@ -231,7 +224,7 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
                 class="q-photo"
                 aria-label={t('who.changePhoto')}
                 data-tip={t('who.changePhoto')}
-                onClick={() => file.current?.click()}
+                onClick={pickPhoto}
               >
                 <Avatar person={me} size="lg" />
                 <span class="q-photo__edit">
@@ -246,7 +239,6 @@ export function WhoSheet({ onDone, first }: { onDone: (id: string | null) => voi
                 onInput={(e) => setName((e.target as HTMLInputElement).value)}
                 onBlur={rename}
               />
-              {fileInput}
             </form>
           </>
         )}

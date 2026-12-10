@@ -5,6 +5,8 @@ export interface Person {
   id: string;
   name: string;
   avatar: string | null;
+  /** The whole picture the avatar was cut from, when it was chosen here. */
+  photo?: string | null;
   color: string;
   createdAt: number;
 }

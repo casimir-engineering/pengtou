@@ -208,6 +208,9 @@ export class Store {
     for (const p of l.people) used.set(p.color, (used.get(p.color) || 0) + 1);
     const color = [...used].sort((a, b) => a[1] - b[1])[0][0];
     const person = { id, name, avatar, color, createdAt: Date.now() };
+    // the whole picture the round one was cut from, kept so it can be framed again
+    const photo = avatar ? this.checkAvatar(l, body.photo) : null;
+    if (photo) person.photo = photo;
     l.people.push(person);
     this.recomputeMentions(l);
     await this.commit(l);
@@ -228,7 +231,19 @@ export class Store {
     }
     if (body.avatar !== undefined) {
       const avatar = this.checkAvatar(l, body.avatar);
-      if (avatar !== p.avatar) { p.avatar = avatar; changed = true; }
+      if (avatar !== p.avatar) {
+        p.avatar = avatar;
+        changed = true;
+        // a new picture no longer comes from the old whole one
+        if (body.photo === undefined && p.photo) delete p.photo;
+      }
+    }
+    if (body.photo !== undefined) {
+      const photo = p.avatar ? this.checkAvatar(l, body.photo) : null;
+      if (photo !== (p.photo || null)) {
+        if (photo) p.photo = photo; else delete p.photo;
+        changed = true;
+      }
     }
     if (changed) await this.commit(l);
     return p;

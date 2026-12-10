@@ -387,15 +387,15 @@ export class ListStore {
     this.pendingDeletes.clear();
   };
 
-  async addPerson(name: string, avatar: string | null) {
-    const r = await api.addPerson(this.key, name, avatar);
+  async addPerson(name: string, avatar: string | null, photo?: string | null) {
+    const r = await api.addPerson(this.key, name, avatar, photo);
     if (this.base && !this.base.people.some((p) => p.id === r.person.id))
       this.base = { ...this.base, people: [...this.base.people, r.person] };
     this.emit();
     return r.person;
   }
 
-  async updatePerson(id: string, patch: { name?: string; avatar?: string | null }) {
+  async updatePerson(id: string, patch: { name?: string; avatar?: string | null; photo?: string | null }) {
     const r = await api.updatePerson(this.key, id, patch);
     if (this.base) this.base = { ...this.base, people: this.base.people.map((p) => (p.id === id ? r.person : p)) };
     this.emit();

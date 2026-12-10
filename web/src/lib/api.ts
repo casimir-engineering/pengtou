@@ -49,9 +49,9 @@ export const api = {
     call<{ results: { id: string; score: number }[] }>('GET', q(key) + '/search?q=' + encodeURIComponent(text)),
   renameList: (key: string, name: string) => call<ListState>('PATCH', q(key), { name }),
   renameBoard: (key: string, board: string, name: string | null) => call<ListState>('PATCH', q(key), { boards: { [board]: { name } } }),
-  addPerson: (key: string, name: string, avatar?: string | null) =>
-    call<{ person: Person }>('POST', q(key) + '/people', avatar ? { name, avatar } : { name }),
-  updatePerson: (key: string, id: string, patch: { name?: string; avatar?: string | null }) =>
+  addPerson: (key: string, name: string, avatar?: string | null, photo?: string | null) =>
+    call<{ person: Person }>('POST', q(key) + '/people', avatar ? { name, avatar, ...(photo ? { photo } : {}) } : { name }),
+  updatePerson: (key: string, id: string, patch: { name?: string; avatar?: string | null; photo?: string | null }) =>
     call<{ person: Person }>('PATCH', q(key) + '/people/' + id, patch),
   addSubject: (
     key: string,

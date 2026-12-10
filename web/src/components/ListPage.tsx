@@ -13,6 +13,7 @@ import { Board } from './Board';
 import { Header, listTitle } from './Header';
 import { WhoSheet } from './WhoSheet';
 import { MentionBubble } from './MentionBubble';
+import { CropSheet } from './CropSheet';
 import { SearchBar, SearchResults } from './Search';
 import { Card } from './Card';
 import { Toast } from './Toast';
@@ -272,6 +273,7 @@ export function ListPage({ listKey }: { listKey: string }) {
         </nav>
         {who && <WhoSheet first={who.first} onDone={closeWho} />}
         <MentionBubble />
+        <CropSheet />
         <Toast />
       </div>
     </ListCtx.Provider>
