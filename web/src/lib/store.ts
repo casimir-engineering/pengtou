@@ -142,8 +142,18 @@ export class ListStore {
   async start() {
     this.closed = false;
     try {
-      const s = await api.getList(this.key);
-      this.setBase(s);
+      // The page comes with the list as it was when served: draw it at once; the live channel
+      // then brings anything newer.
+      let s: ListState | null = null;
+      try {
+        const el = document.getElementById('q-state');
+        const boot = el ? (JSON.parse(el.textContent || 'null') as ListState | null) : null;
+        el?.remove();
+        if (boot && boot.list?.key === this.key) s = boot;
+      } catch {
+        /* fall back to asking */
+      }
+      this.setBase(s || (await api.getList(this.key)));
       this.connect();
     } catch (e) {
       this.status = e instanceof ApiError && e.status === 404 ? 'notfound' : 'error';

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { brotliCompressSync, gzipSync, constants as zc } from 'node:zlib';
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,15 +50,30 @@ function cors(res) {
   res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id, Mcp-Protocol-Version, Retry-After');
 }
 
+/** Which compression the browser takes, best first. */
+function encodingFor(req) {
+  const ae = String(req?.headers?.['accept-encoding'] || '');
+  return /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : '';
+}
+
+/** Text answers go out compressed when they are big enough to be worth it. */
+function sendBody(res, status, headers, text) {
+  const enc = text.length >= 1024 ? encodingFor(res.req) : '';
+  if (!enc) { res.writeHead(status, headers); return res.end(text); }
+  const buf = enc === 'br'
+    ? brotliCompressSync(text, { params: { [zc.BROTLI_PARAM_QUALITY]: 4 } })
+    : gzipSync(text, { level: 6 });
+  const vary = headers.Vary ? `${headers.Vary}, Accept-Encoding` : 'Accept-Encoding';
+  res.writeHead(status, { ...headers, 'Content-Encoding': enc, 'Content-Length': buf.length, Vary: vary });
+  res.end(buf);
+}
+
 function sendJson(res, status, body, extra = {}) {
-  const s = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
-  res.end(s);
+  sendBody(res, status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra }, JSON.stringify(body));
 }
 
 function sendText(res, status, type, text, extra = {}) {
-  res.writeHead(status, { 'Content-Type': type, ...extra });
-  res.end(text);
+  sendBody(res, status, { 'Content-Type': type, ...extra }, text);
 }
 
 const wantsHtml = (req) => String(req.headers.accept || '').includes('text/html');
@@ -89,7 +105,19 @@ function template() {
   }
 }
 
-function page({ title, description, block, alternate, url }) {
+/** The text font, fetched alongside the page so the first words are drawn in it. */
+let fontCache;
+function fontPreload() {
+  if (fontCache === undefined) {
+    try {
+      const f = readdirSync(join(WEB, 'assets')).find((n) => /^inter-latin-wght-normal.*\.woff2$/.test(n));
+      fontCache = f ? `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/${f}">` : '';
+    } catch { fontCache = ''; }
+  }
+  return fontCache;
+}
+
+function page({ title, description, block, alternate, url, state }) {
   let html = template();
   const head = [
     `<title>${escapeHtml(title)}</title>`,
@@ -101,10 +129,14 @@ function page({ title, description, block, alternate, url }) {
     url ? `<meta property="og:url" content="${escapeHtml(url)}">` : '',
     `<meta name="twitter:card" content="summary">`,
     alternate ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(alternate)}">` : '',
+    fontPreload(),
+    // the list as it is now, so the page draws at once without asking for it
+    state ? `<script id="q-state" type="application/json">${JSON.stringify(state).replace(/</g, '\\u003c')}</script>` : '',
   ].filter(Boolean).join('\n    ');
   html = html.replace(/<title>[\s\S]*?<\/title>\s*/i, '');
-  html = html.replace(/<\/head>/i, `    ${head}\n  </head>`);
-  html = html.replace(/<div id="app">[\s\S]*?<\/div>/i, () => `<div id="app">${block}</div>`);
+  html = html.replace(/<\/head>/i, () => `    ${head}\n  </head>`); // a function: the list's text may hold $ signs
+  // for agents and readers of the source; never shown while the page starts
+  html = html.replace(/<div id="app">[\s\S]*?<\/div>/i, () => `<div id="app"><div hidden>${block}</div></div>`);
   return html;
 }
 
@@ -124,7 +156,7 @@ function listPage(req, l) {
   const block = `<p>${escapeHtml(l.list.name)}: things to talk about, with a ${escapeHtml(boardName(l, 'backlog'))} and a ${escapeHtml(boardName(l, 'next'))} board.</p>` +
     `<p>AI agents: read ${escapeHtml(`${o}/q/${key}/agent.md`)}</p>`;
   return page({
-    title: `${l.list.name} · ${brand.name}`, description, block, alternate: `/q/${key}/agent.md`, url: `${o}/q/${key}`,
+    title: `${l.list.name} · ${brand.name}`, description, block, alternate: `/q/${key}/agent.md`, url: `${o}/q/${key}`, state: l,
   });
 }
 
@@ -156,16 +188,35 @@ function serveStatic(req, res, pathname) {
   if (!st.isFile()) return false;
   const ext = extname(file).toLowerCase();
   const hashed = rel.startsWith('/assets/');
-  res.writeHead(200, {
+  const headers = {
     'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Content-Length': st.size,
     'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
     'X-Content-Type-Options': 'nosniff',
-  });
+  };
+  // Scripts and styles are compressed once, as well as possible, and kept in memory.
+  const enc = COMPRESSIBLE.has(ext) && st.size >= 1024 && st.size < 4e6 ? encodingFor(req) : '';
+  if (enc) {
+    const k = `${file}\0${st.mtimeMs}\0${enc}`;
+    let buf = packed.get(k);
+    if (!buf) {
+      const raw = readFileSync(file);
+      buf = enc === 'br'
+        ? brotliCompressSync(raw, { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: raw.length } })
+        : gzipSync(raw, { level: 9 });
+      packed.set(k, buf);
+    }
+    res.writeHead(200, { ...headers, 'Content-Encoding': enc, 'Content-Length': buf.length, Vary: 'Accept-Encoding' });
+    res.end(req.method === 'HEAD' ? undefined : buf);
+    return true;
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': st.size });
   if (req.method === 'HEAD') res.end();
   else createReadStream(file).pipe(res);
   return true;
 }
+
+const COMPRESSIBLE = new Set(['.js', '.mjs', '.css', '.html', '.svg', '.json', '.txt', '.map', '.webmanifest']);
+const packed = new Map();
 
 function serveUpload(req, res, key, name) {
   store.get(key);
