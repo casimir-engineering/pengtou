@@ -122,6 +122,21 @@ export function Card({
     setEditingId(s.id);
   };
 
+  // A click outside the cards folds an open one (not while it is being edited, and not from the
+  // header, a menu, a dialog or a message).
+  useEffect(() => {
+    if (!open || editing) return;
+    const away = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t || !t.isConnected || t.closest('.q-card, .q-header, .q-tabs, .q-pop, .q-scrim, .q-toast, .q-drag')) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      setOpen(false);
+    };
+    document.addEventListener('click', away);
+    return () => document.removeEventListener('click', away);
+  }, [open, editing]);
+
   const openPop = (kind: 'prio' | 'menu', btn: HTMLElement | null) => {
     if (pop?.kind === kind) return setPop(null);
     if (!btn || !el.current) return;
