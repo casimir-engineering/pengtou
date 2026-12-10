@@ -36,7 +36,8 @@ export function MentionBubble() {
 
     const over = (e: MouseEvent) => {
       const chip = mention(e.target);
-      if (chip && !cur.current?.pinned) show(chip, false);
+      // an author already has a small picture beside the name: only a click shows the big one
+      if (chip && chip.matches('.q-mention') && !cur.current?.pinned) show(chip, false);
     };
     const out = (e: MouseEvent) => {
       if (cur.current && !cur.current.pinned && mention(e.target)) setShown(null);
@@ -52,7 +53,7 @@ export function MentionBubble() {
     const down = (e: PointerEvent) => {
       clearTimeout(press);
       const chip = mention(e.target);
-      if (chip && e.pointerType === 'touch') press = window.setTimeout(() => show(chip, false), 380);
+      if (chip && chip.matches('.q-mention') && e.pointerType === 'touch') press = window.setTimeout(() => show(chip, false), 380);
       if (!cur.current) return;
       const t = e.target as Node;
       if (bubble.current?.contains(t) || (chip && chip === cur.current.chip)) return;
