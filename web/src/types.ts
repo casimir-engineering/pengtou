@@ -46,4 +46,6 @@ export interface ListState {
   list: ListMeta;
   people: Person[];
   subjects: Subject[];
+  /** The reader has not said who they are yet: the server has held the subjects back. */
+  locked?: boolean;
 }

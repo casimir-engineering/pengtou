@@ -175,7 +175,7 @@ function listPage(req, l) {
   const block = `<p>${escapeHtml(l.list.name)}: things to talk about, with a ${escapeHtml(boardName(l, 'backlog'))} and a ${escapeHtml(boardName(l, 'next'))} board.</p>` +
     `<p>AI agents: read ${escapeHtml(`${o}/q/${key}/agent.md`)}</p>`;
   return page({
-    title: `${l.list.name} · ${brand.name}`, description, block, alternate: `/q/${key}/agent.md`, url: `${o}/q/${key}`, state: l,
+    title: `${l.list.name} · ${brand.name}`, description, block, alternate: `/q/${key}/agent.md`, url: `${o}/q/${key}`, state: readerOf(req, null, l) ? l : withoutSubjects(l),
   });
 }
 
@@ -262,8 +262,25 @@ const BUILD = (() => {
   try { return createHash('sha1').update(readFileSync(join(WEB, 'index.html'))).digest('hex').slice(0, 12); } catch { return 'none'; }
 })();
 
-function events(req, res, key) {
+// ---- who is reading ---------------------------------------------------------------------------
+// The subjects are only sent to someone who has said who they are in this list: the X-Person header,
+// ?person= (the live channel cannot send headers), or the cookie the page keeps for its own address.
+
+function readerOf(req, url, l) {
+  let id = String(req.headers['x-person'] || '') || (url && url.searchParams.get('person')) || '';
+  if (!id) {
+    const m = String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)who_${l.list.key}=([A-Za-z0-9_]+)`));
+    if (m) id = m[1];
+  }
+  return !!id && l.people.some((p) => p.id === id);
+}
+
+/** The list as someone who has not said who they are gets it: its name and its people, no subjects. */
+const withoutSubjects = (l) => ({ ...l, subjects: [], locked: true });
+
+function events(req, res, key, url) {
   const l = store.get(key);
+  const known = readerOf(req, url, l);
   if (store.listenerCount() >= MAX_SSE) throw new HttpError(503, 'busy', 'Too many live connections; try again later.');
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -272,8 +289,14 @@ function events(req, res, key) {
     'X-Accel-Buffering': 'no',
   });
   res.socket?.setNoDelay(true);
-  res.write(`retry: 3000\n\nevent: version\ndata: ${BUILD}\n\nevent: state\ndata: ${JSON.stringify(l)}\n\n`);
-  const off = store.subscribe(key, (data) => res.write(`event: state\ndata: ${data}\n\n`));
+  const shown = (data) => (known ? data : JSON.stringify(withoutSubjects(JSON.parse(data))));
+  // A page loaded before this rule does not say who is reading. It only hears that a newer page
+  // exists (and reloads once nothing is being written); it is never sent an emptied list, which
+  // would wipe what its reader is typing.
+  const old = !known && !url.searchParams.has('person') && !req.headers['x-person'];
+  res.write(`retry: 3000\n\nevent: version\ndata: ${BUILD}\n\n`);
+  if (!old) res.write(`event: state\ndata: ${shown(JSON.stringify(l))}\n\n`);
+  const off = old ? () => {} : store.subscribe(key, (data) => res.write(`event: state\ndata: ${shown(data)}\n\n`));
   const ping = setInterval(() => res.write(': ping\n\n'), 25000);
   const close = () => { clearInterval(ping); off(); };
   res.on('close', close);
@@ -317,13 +340,13 @@ async function route(req, res) {
     if (!wantsHtml(req)) {
       cors(res);
       if (!known) return sendJson(res, 404, { error: 'not_found', message: 'No such list.' }, { Vary: 'Accept' });
-      return sendText(res, 200, 'text/markdown; charset=utf-8', agentGuide(store.get(key), origin(req)), { 'Cache-Control': 'no-store', Vary: 'Accept' });
+      return sendText(res, 200, 'text/markdown; charset=utf-8', agentGuide(store.get(key), origin(req), readerOf(req, url, store.get(key))), { 'Cache-Control': 'no-store', Vary: 'Accept' });
     }
     if (!known) return sendText(res, 404, 'text/html; charset=utf-8', notFoundPage(), { 'Cache-Control': 'no-cache', Vary: 'Accept' });
     return sendText(res, 200, 'text/html; charset=utf-8', listPage(req, store.get(key)), { 'Cache-Control': 'no-cache', Vary: 'Accept' });
   }
   if ((mm = path.match(/^\/q\/([^/]+)\/agent\.md$/)) && (m === 'GET' || m === 'HEAD')) {
-    return sendText(res, 200, 'text/markdown; charset=utf-8', agentGuide(store.get(mm[1]), origin(req)), { 'Cache-Control': 'no-store' });
+    return sendText(res, 200, 'text/markdown; charset=utf-8', agentGuide(store.get(mm[1]), origin(req), readerOf(req, url, store.get(mm[1]))), { 'Cache-Control': 'no-store' });
   }
   if ((mm = path.match(/^\/q\/([^/]+)\/mcp$/))) {
     if (m !== 'POST') {
@@ -355,20 +378,24 @@ async function route(req, res) {
     const rest = mm[2] || '';
     let r;
     if (rest === '' || rest === '/') {
-      if (m === 'GET' || m === 'HEAD') return sendJson(res, 200, store.get(key));
+      if (m === 'GET' || m === 'HEAD') {
+        const l = store.get(key);
+        return sendJson(res, 200, readerOf(req, url, l) ? l : withoutSubjects(l));
+      }
       if (m === 'PATCH') {
         const body = await readJson(req, 16 << 10);
-        return sendJson(res, 200, await store.patchList(key, body));
+        const l = await store.patchList(key, body);
+        return sendJson(res, 200, readerOf(req, url, l) ? l : withoutSubjects(l));
       }
     } else if (rest === '/search' && (m === 'GET' || m === 'HEAD')) {
       // subjects close in meaning to ?q=, closest first; the page adds its own word matches
       const l = store.get(key);
       let q = (url.searchParams.get('q') || '').trim().slice(0, 200);
-      if (!q) return sendJson(res, 200, { results: [] });
+      if (!q || !readerOf(req, url, l)) return sendJson(res, 200, { results: [] });
       if (/[\u3400-\u9fff]/.test(q)) q = await toEnglish(q);
       return sendJson(res, 200, { results: rank(key, l.subjects, q) }, { 'Cache-Control': 'no-store' });
     } else if (rest === '/events' && m === 'GET') {
-      return events(req, res, key);
+      return events(req, res, key, url);
     } else if (rest === '/people' && m === 'POST') {
       store.get(key);
       const body = await readJson(req, 16 << 10);

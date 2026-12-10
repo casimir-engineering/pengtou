@@ -112,6 +112,7 @@ export class ListStore {
     this.key = key;
     this.me = personFor(key);
     setActor(this.me);
+    this.keepWho();
   }
 
   subscribe(f: () => void) {
@@ -219,11 +220,23 @@ export class ListStore {
     };
   }
 
+  /** The page's own address carries who is reading, so the server can send the list with the page. */
+  private keepWho() {
+    const path = '/q/' + this.key;
+    document.cookie = this.me
+      ? `who_${this.key}=${this.me}; path=${path}; max-age=31536000; samesite=lax`
+      : `who_${this.key}=; path=${path}; max-age=0; samesite=lax`;
+  }
+
   setMe(id: string | null) {
+    const was = this.me;
     this.me = id;
     setPersonFor(this.key, id);
     setActor(id);
+    this.keepWho();
     this.emit();
+    // the subjects come once the server knows who is reading
+    if (id !== was && this.status === 'ready' && !this.closed) this.connect();
   }
 
   person(id: string | null | undefined): Person | undefined {

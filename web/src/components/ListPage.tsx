@@ -170,6 +170,10 @@ export function ListPage({ listKey }: { listKey: string }) {
       </main>
     );
 
+  // until the reader has said who they are the server sends no subjects: show nothing but the question
+  const locked = !!store.view.locked;
+  const mustChoose = locked && !store.me;
+
   const requireMe = () => {
     if (store.me) return Promise.resolve(store.me);
     setWho({ first: false });
@@ -177,6 +181,7 @@ export function ListPage({ listKey }: { listKey: string }) {
   };
 
   const closeWho = (id: string | null) => {
+    if (!id && mustChoose) return; // nothing to see before saying who you are
     if (who?.first && !id) setItem('looked:' + listKey, true);
     setWho(null);
     const w = waiters.current;
@@ -216,8 +221,8 @@ export function ListPage({ listKey }: { listKey: string }) {
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
-          <SearchBar value={query} onChange={setQuery} />
-          {searching ? (
+          {!locked && <SearchBar value={query} onChange={setQuery} />}
+          {locked ? null : searching ? (
             <SearchResults query={query} />
           ) : (
             <>
@@ -240,7 +245,7 @@ export function ListPage({ listKey }: { listKey: string }) {
             </>
           )}
         </main>
-        <nav class="q-tabs" role="tablist" aria-label={t('board.boards')}>
+        <nav class="q-tabs" hidden={locked} role="tablist" aria-label={t('board.boards')}>
           {TABS.map((b) => (
             <button
               key={b}
@@ -271,7 +276,7 @@ export function ListPage({ listKey }: { listKey: string }) {
             </button>
           ))}
         </nav>
-        {who && <WhoSheet first={who.first} onDone={closeWho} />}
+        {mustChoose ? <WhoSheet key="first" first onDone={closeWho} /> : who && <WhoSheet first={who.first} onDone={closeWho} />}
         <MentionBubble />
         <CropSheet />
         <Toast />

@@ -26,6 +26,8 @@ Live at **https://pengtou.meerkat.orgabots.com**
    The **search** line at the top finds subjects as you type, closest first: by their words in either
    language, and by meaning (a small word-vector table in `server/model`, read by the server; nothing
    leaves the server except a Chinese query, which it translates like the subjects).
+   Subjects are only sent to someone who has said who they are in the list (the page asks first;
+   the API takes the person's id in `X-Person`).
 8. Every subject has a **Conclusion** you can write at any time, under its description. Discussed
    subjects show its first line when folded.
 

@@ -61,7 +61,7 @@ export const api = {
     call<{ subject: Subject }>('PATCH', q(key) + '/subjects/' + id, patch),
   deleteSubject: (key: string, id: string) => call<void>('DELETE', q(key) + '/subjects/' + id),
   upload: (key: string, blob: Blob) => call<{ url: string }>('POST', q(key) + '/files', undefined, blob),
-  eventsUrl: (key: string) => q(key) + '/events',
+  eventsUrl: (key: string) => q(key) + '/events?person=' + encodeURIComponent(actor || ''),
 };
 
 /** Fire-and-forget delete that survives the page closing (used to flush a pending delete). */

@@ -13,8 +13,8 @@ const PRIO = { type: 'integer', minimum: 0, maximum: 4, description: '0 none, 1 
 const TOOLS = [
   {
     name: 'get_list',
-    description: 'The whole list: its name, the people (with ids) and every subject with board, priority, sub-subjects (parentId), discussed flag, conclusion and translation (tr). list.boards holds the current labels of the boards.',
-    inputSchema: { type: 'object', properties: {} },
+    description: 'The whole list: its name, the people (with ids) and every subject with board, priority, sub-subjects (parentId), discussed flag, conclusion and translation (tr). list.boards holds the current labels of the boards. Subjects are only returned with `by`, your person id (add_person first); without it you get the name and the people.',
+    inputSchema: { type: 'object', properties: { by: { type: 'string', description: 'Your person id in this list' } } },
     annotations: { readOnlyHint: true },
   },
   {
@@ -82,8 +82,10 @@ const str = (v) => (typeof v === 'string' ? v : undefined);
 
 async function callTool(store, key, name, a) {
   switch (name) {
-    case 'get_list':
-      return store.get(key);
+    case 'get_list': {
+      const l = store.get(key);
+      return l.people.some((p) => p.id === a?.by) ? l : { ...l, subjects: [], locked: true };
+    }
     case 'add_person': {
       const { person } = await store.addPerson(key, { name: a.name, avatar: a.avatar });
       return { person };

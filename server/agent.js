@@ -35,7 +35,7 @@ function boardSection(l, board) {
   return out;
 }
 
-export function agentGuide(l, origin) {
+export function agentGuide(l, origin, known = false) {
   const key = l.list.key;
   const page = `${origin}/q/${key}`;
   const api = `${origin}/api/q/${key}`;
@@ -86,12 +86,10 @@ ME=p_xxxxxx   # your person id
 Default order: priority first, then most recently changed. Sub-subjects are indented under their parent.
 Priority: ★ to ★★★, and ! for urgent. Discussed subjects are listed after each board.
 
-${boardSection(l, 'next')}
-${boardSection(l, 'backlog')}
-This is a snapshot. For the current state, including full descriptions and translations (\`tr\`), read:
+${known ? `${boardSection(l, 'next')}\n${boardSection(l, 'backlog')}\nThis is a snapshot. For the current state` : `The subjects are only sent to someone who has said who they are (step 1). To read them`}, including full descriptions and translations (\`tr\`), read:
 
 \`\`\`sh
-curl -s ${api}
+curl -s ${api} -H "X-Person: $ME"
 \`\`\`
 
 ## 3. Doing things
