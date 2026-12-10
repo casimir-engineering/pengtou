@@ -72,7 +72,8 @@ function decorate(root: DocumentFragment | HTMLElement, people: Person[], me?: s
       const chip = document.createElement('span');
       chip.className = person.id === me ? 'q-mention q-mention--me' : 'q-mention';
       chip.setAttribute('data-person', person.id);
-      chip.textContent = '@' + person.name;
+      // read as a name; the @ is only what is typed to call someone
+      chip.textContent = person.name;
       frag.appendChild(chip);
       last = m.index + m[0].length;
     }

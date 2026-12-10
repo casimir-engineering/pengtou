@@ -158,7 +158,7 @@ export function Card({
     if (!open || editing) return;
     const away = (e: MouseEvent) => {
       const t = e.target as Element | null;
-      if (!t || !t.isConnected || t.closest('.q-card, .q-header, .q-tabs, .q-pop, .q-scrim, .q-toast, .q-drag')) return;
+      if (!t || !t.isConnected || t.closest('.q-card, .q-header, .q-tabs, .q-pop, .q-scrim, .q-toast, .q-drag, .q-face')) return;
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed) return;
       setOpen(false);

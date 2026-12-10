@@ -403,6 +403,74 @@
   box-decoration-break: clone;
 }
 
+.q-mention[data-person] {
+  cursor: pointer;
+}
+
+/* The face behind a mention: above the name while it is pointed at; clicked, it stays, bigger,
+   and pointing at it offers to change the picture. */
+.q-face {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  animation: q-pop-in var(--q-t1) var(--q-ease);
+}
+
+.q-face--pinned {
+  pointer-events: auto;
+}
+
+.q-face__pic {
+  position: relative;
+  display: grid;
+  border-radius: 50%;
+  box-shadow: var(--q-shadow-pop), 0 0 0 2px var(--q-pop);
+  overflow: hidden;
+}
+
+.q-face__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.q-face__edit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--q-scrim);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--q-t1);
+}
+
+.q-face__edit .q-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.q-face__pic:hover .q-face__edit,
+.q-face__pic:focus-visible .q-face__edit,
+.q-face--busy .q-face__edit {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .q-face--pinned .q-face__edit {
+    inset: auto 0 0 auto;
+    width: 32px;
+    height: 32px;
+    opacity: 1;
+  }
+
+  .q-face--pinned .q-face__edit .q-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
 .q-mention--me {
   background: var(--q-accent);
   color: var(--q-on-ink);

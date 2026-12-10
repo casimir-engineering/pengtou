@@ -12,6 +12,7 @@ import { ListCtx, boardLabel, type ListCtxValue } from './context';
 import { Board } from './Board';
 import { Header, listTitle } from './Header';
 import { WhoSheet } from './WhoSheet';
+import { MentionBubble } from './MentionBubble';
 import { Toast } from './Toast';
 import { useMedia } from './hooks';
 import { preloadEditor } from './LazyEditor';
@@ -229,6 +230,7 @@ export function ListPage({ listKey }: { listKey: string }) {
           ))}
         </nav>
         {who && <WhoSheet first={who.first} onDone={closeWho} />}
+        <MentionBubble />
         <Toast />
       </div>
     </ListCtx.Provider>
