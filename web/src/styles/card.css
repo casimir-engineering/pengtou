@@ -1,0 +1,713 @@
+/* A subject: a slip of paper. Flat children on a grid, so the same markup serves desktop and phone.
+
+   <li class="q-card" data-id="…">
+     <button class="q-prio">…</button>                       margin: priority mark
+     <h3 class="q-card__title">…</h3>
+     <div class="q-card__actions">…icon buttons…</div>
+     <div class="q-card__body">…description…</div>            (omit when there is no description)
+     <div class="q-card__foot">…who, sub-subjects, translated…</div>
+     <button class="q-iconbtn q-card__more">…</button>        "more": open in place (only with a description)
+     <ol class="q-card__children">…<li class="q-card q-card--child">…</ol>   (omit when none)
+   </li>                                                                                          */
+
+.q-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--q-margin) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "prio title actions"
+    ".    body  body"
+    ".    foot  more"
+    "kids kids  kids"
+    "hint hint  hint";
+  align-items: start;
+  padding: 14px 12px 12px 12px;
+  border-radius: var(--q-r-card);
+  background: var(--q-sheet);
+  box-shadow: var(--q-shadow-slip);
+  transition: box-shadow var(--q-t2), background-color var(--q-t2), transform var(--q-t2) var(--q-ease),
+    opacity var(--q-t2);
+}
+
+/* ---- Margin: the priority mark, which is also the control ------------------------------------ */
+
+.q-prio {
+  grid-area: prio;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 22px;
+  width: 100%;
+  border-radius: var(--q-r1);
+}
+
+/* Larger hit area than the mark itself. */
+.q-prio::before {
+  content: "";
+  position: absolute;
+  inset: -8px -2px -8px -8px;
+}
+
+/* No priority: an outlined star that only shows when the card is pointed at. */
+.q-prio--none {
+  color: var(--q-ink-4);
+  opacity: 0;
+  transition: opacity var(--q-t1), color var(--q-t1);
+}
+
+.q-prio--none .q-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+.q-card:hover > .q-prio--none,
+.q-prio--none:focus-visible,
+.q-prio--none[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .q-prio:hover .q-stars,
+  .q-prio--none:hover {
+    color: var(--q-ink);
+  }
+}
+
+@media (hover: none) {
+  /* On touch the empty margin does nothing; priority is set from the card's menu. */
+  .q-prio--none {
+    visibility: hidden;
+  }
+}
+
+/* ---- Title ----------------------------------------------------------------------------------- */
+
+.q-card__title {
+  grid-area: title;
+  min-width: 0;
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-w-strong);
+  line-height: 22px;
+  letter-spacing: var(--q-track);
+  color: var(--q-ink);
+  overflow-wrap: anywhere;
+}
+
+[lang|="zh"] .q-card__title,
+.q-card__title[lang|="zh"] {
+  line-height: 24px;
+  margin-top: -1px;
+}
+
+/* ---- Actions --------------------------------------------------------------------------------- */
+
+.q-card__actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  margin: -5px -4px -5px var(--q-s2);
+}
+
+/* Desktop: only the send arrow rests on the card; the rest appear when the card is pointed at. */
+@media (hover: hover) {
+  .q-card__actions > .q-iconbtn {
+    opacity: 0;
+  }
+
+  .q-card__actions > .q-card__send {
+    opacity: 1;
+    color: var(--q-ink-4);
+  }
+
+  .q-card:hover > .q-card__actions > .q-iconbtn,
+  .q-card__actions:focus-within > .q-iconbtn,
+  .q-card--open > .q-card__actions > .q-iconbtn,
+  .q-card__actions > .q-iconbtn[aria-expanded="true"],
+  .q-card__actions > .q-card__tick[aria-pressed="true"] {
+    opacity: 1;
+  }
+
+  .q-card:hover > .q-card__actions > .q-card__send {
+    color: var(--q-ink-3);
+  }
+
+  .q-card__actions > .q-card__send:hover {
+    color: var(--q-accent);
+  }
+}
+
+/* While pointing at a sub-subject, the parent's own actions step back. */
+@supports selector(:has(a)) {
+  @media (hover: hover) {
+    .q-card:hover:has(.q-card:hover) > .q-card__actions > .q-iconbtn:not(.q-card__send):not([aria-pressed="true"]) {
+      opacity: 0;
+    }
+  }
+}
+
+/* Tick: "we talked about this". <button class="q-iconbtn q-card__tick" aria-pressed="false"><span class="q-tick">✓</span></button> */
+.q-tick {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.4px solid currentColor;
+  border-radius: 50%;
+  transition: background-color var(--q-t1), border-color var(--q-t1), color var(--q-t1);
+}
+
+.q-tick .q-icon {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+  opacity: 0;
+  transition: opacity var(--q-t1);
+}
+
+@media (hover: hover) {
+  .q-card__tick:hover .q-tick .q-icon {
+    opacity: 0.6;
+  }
+}
+
+.q-card__tick[aria-pressed="true"] .q-tick {
+  border-color: var(--q-ink-3);
+  background: var(--q-ink-3);
+  color: var(--q-sheet);
+}
+
+.q-card__tick[aria-pressed="true"] .q-tick .q-icon {
+  opacity: 1;
+}
+
+/* ---- Description ----------------------------------------------------------------------------- */
+
+.q-card__body {
+  grid-area: body;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--q-s3);
+  min-width: 0;
+  margin-top: 5px;
+  padding-right: var(--q-s2);
+}
+
+.q-card__body > .md {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Collapsed: the whole preview is the "open" target. */
+.q-card:not(.q-card--open) > .q-card__body {
+  cursor: pointer;
+}
+
+/* Small picture beside the preview when the description has one. */
+.q-card__thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-top: 2px;
+  border-radius: var(--q-r2);
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--q-rule);
+}
+
+.q-card--open > .q-card__body > .q-card__thumb {
+  display: none;
+}
+
+.q-card--open > .q-card__body {
+  margin-top: 8px;
+  padding-bottom: 4px;
+}
+
+/* ---- Foot: who proposed it, what is under it ------------------------------------------------- */
+
+.q-card__foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: var(--q-s3);
+  min-width: 0;
+  min-height: 24px;
+  margin-top: 7px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+  line-height: 1.3;
+}
+
+.q-card__by {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.q-card__by-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sub-subject count: ↳ 2 */
+.q-card__subs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* "Translated" when collapsed; "Translated · show original" (a button) when open. */
+.q-card__tr {
+  flex: none;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+  white-space: nowrap;
+}
+
+/* "More": opens the card in place. */
+.q-card__more {
+  grid-area: more;
+  justify-self: end;
+  align-self: end;
+  margin: 0 -2px -2px 0;
+  width: 28px;
+  height: 28px;
+  color: var(--q-ink-4);
+}
+
+.q-card__more .q-icon {
+  transition: transform var(--q-t2) var(--q-ease);
+}
+
+.q-card--open > .q-card__more .q-icon {
+  transform: rotate(180deg);
+}
+
+/* ---- States ---------------------------------------------------------------------------------- */
+
+@media (hover: hover) {
+  .q-card:not(.q-card--child):not(.q-card--discussed):not(.q-card--ghost):hover {
+    box-shadow: var(--q-shadow-hover);
+  }
+}
+
+.q-card--open:not(.q-card--child) {
+  box-shadow: var(--q-shadow-hover);
+}
+
+/* Talked about: the slip sinks back into the page. */
+.q-card--discussed {
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--q-rule);
+}
+
+.q-card--discussed > .q-card__title {
+  color: var(--q-ink-3);
+  font-weight: var(--q-w-medium);
+}
+
+.q-card--discussed > .q-card__body > .md,
+.q-card--discussed > .q-prio .q-stars {
+  color: var(--q-ink-4);
+}
+
+.q-card--discussed > .q-prio .q-seal {
+  background: var(--q-ink-4);
+}
+
+.q-card--discussed .q-avatar {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+/* Editing: title and description become writable in place. */
+.q-card--editing:not(.q-card--child) {
+  box-shadow: var(--q-shadow-hover), 0 0 0 1px var(--q-rule-2);
+}
+
+.q-card__title-input {
+  grid-area: title;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: -1px 0 0;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--q-rule-2);
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-w-strong);
+  line-height: 22px;
+  letter-spacing: var(--q-track);
+  resize: none;
+  overflow: hidden;
+}
+
+.q-card__title-input:focus {
+  border-bottom-color: var(--q-ink);
+}
+
+/* <div class="q-editor"><div class="md md--editor" contenteditable>…</div><div class="q-editor__bar">…</div></div> */
+.q-editor {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.q-editor__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s2);
+  margin: var(--q-s2) 0 0 -7px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-editor__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Sub-subjects: nested, indented, lighter ------------------------------------------------- */
+
+.q-card__children {
+  grid-area: kids;
+  display: flex;
+  flex-direction: column;
+  margin: 10px 0 0 calc(var(--q-margin) - 14px);
+  padding: 2px 0 2px 13px;
+  border-left: 1px solid var(--q-rule);
+}
+
+.q-card--child {
+  padding: 6px 0 6px 0;
+  border-radius: var(--q-r2);
+  background: transparent;
+  box-shadow: none;
+}
+
+.q-card--child > .q-card__title {
+  font-size: var(--q-fs-md);
+  font-weight: var(--q-w-medium);
+  color: var(--q-ink-2);
+}
+
+.q-card--child > .q-card__actions {
+  margin-right: -4px;
+}
+
+/* Closed, a sub-subject is one line; opened it shows its description and proposer. */
+.q-card--child:not(.q-card--open) > .q-card__body,
+.q-card--child:not(.q-card--open) > .q-card__foot,
+.q-card--child:not(.q-card--open) > .q-card__more {
+  display: none;
+}
+
+.q-card--child.q-card--discussed {
+  box-shadow: none;
+}
+
+.q-card--child.q-card--discussed > .q-card__title {
+  color: var(--q-ink-4);
+}
+
+/* ---- Drag and drop --------------------------------------------------------------------------- */
+
+/* A card can be picked up anywhere that is not a control or selectable text. */
+.q-card {
+  -webkit-touch-callout: none;
+}
+
+/* Where the card came from while it is in the hand: an empty outline. */
+.q-card--ghost {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--q-rule-2);
+  outline-offset: -1px;
+}
+
+.q-card--dragging > .q-card__more {
+  visibility: hidden;
+}
+
+.q-card--ghost > * {
+  visibility: hidden;
+}
+
+/* The card in the hand. The app wraps a copy of the card:
+   <div class="q-drag" style="width:…px; transform:translate3d(x,y,0)"><li class="q-card q-card--dragging">…</li></div> */
+.q-drag {
+  position: fixed;
+  z-index: 100;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.q-card--dragging,
+.q-card--child.q-card--dragging {
+  padding: 14px 12px 12px 12px;
+  border-radius: var(--q-r-card);
+  background: var(--q-sheet);
+  box-shadow: var(--q-shadow-lift);
+  transform: rotate(-1.4deg) scale(1.025);
+  animation: q-lift var(--q-t2) var(--q-ease);
+}
+
+.q-card--dragging > .q-card__actions,
+.q-card--dragging .q-card__children .q-card__actions {
+  visibility: hidden;
+}
+
+/* Hovering a place where letting go does something: the card straightens, ready to land. */
+.q-card--dragging.q-card--over {
+  transform: rotate(0deg) scale(1.01);
+}
+
+/* Target: "let go and it becomes a sub-subject of this card". */
+.q-card--drop-nest {
+  background: var(--q-sheet);
+  box-shadow: var(--q-shadow-nest);
+}
+
+.q-card__nest-hint {
+  grid-area: hint;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0 calc(var(--q-margin) - 14px);
+  padding: 8px 12px;
+  border-radius: var(--q-r2);
+  background: var(--q-accent-tint);
+  color: var(--q-accent);
+  font-size: var(--q-fs-sm);
+  font-weight: var(--q-w-medium);
+  line-height: 1.3;
+}
+
+/* Just set down. */
+.q-card--settle {
+  animation: q-settle 260ms var(--q-ease);
+}
+
+/* Travelling to the other board (the app moves it with a transform from old place to new). */
+.q-card--travel {
+  z-index: 50;
+  box-shadow: var(--q-shadow-lift);
+  transition: transform var(--q-t3) var(--q-ease-travel), box-shadow var(--q-t3);
+  pointer-events: none;
+}
+
+/* Phone: the other board is off-screen, so the card slides out towards its tab. */
+.q-card--leave-right {
+  animation: q-leave-right 240ms var(--q-ease-travel) forwards;
+  pointer-events: none;
+}
+
+/* New on this board (added, arrived, or restored by Undo). */
+.q-card--enter {
+  animation: q-enter 260ms var(--q-ease);
+}
+
+/* Removed (deleted): closes up. */
+.q-card--leave {
+  animation: q-leave 180ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes q-lift {
+  from {
+    transform: rotate(0deg) scale(1);
+    box-shadow: var(--q-shadow-slip);
+  }
+}
+
+@keyframes q-settle {
+  from {
+    transform: scale(1.02);
+    box-shadow: var(--q-shadow-lift);
+  }
+}
+
+@keyframes q-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes q-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes q-leave-right {
+  to {
+    opacity: 0;
+    transform: translateX(46%) rotate(1.5deg);
+  }
+}
+
+/* ---- Phone ----------------------------------------------------------------------------------- */
+
+@media (max-width: 759.98px) {
+  /* "More" goes to the top corner; the actions sit beside the foot, each a full-size touch target. */
+  .q-card {
+    grid-template-areas:
+      "prio title more"
+      ".    body  body"
+      ".    foot  actions"
+      "kids kids  kids"
+      "hint hint  hint";
+    padding: 14px 10px 5px 12px;
+  }
+
+  /* The title runs the full width; "more" sits over its top-right corner. */
+  .q-card > .q-card__title,
+  .q-card > .q-card__title-input {
+    grid-column: 2 / -1;
+    padding-right: 36px;
+  }
+
+  .q-card__more {
+    align-self: start;
+    width: 40px;
+    height: 44px;
+    margin: -11px -4px -11px 4px;
+  }
+
+  .q-card__actions {
+    align-self: end;
+    margin: 0 -4px 0 0;
+  }
+
+  .q-card__actions > .q-iconbtn {
+    width: 40px;
+  }
+
+  .q-card__tick {
+    color: var(--q-ink-4);
+  }
+
+  /* Editing is in the menu; the pencil shows once the card is open. */
+  .q-card:not(.q-card--open) > .q-card__actions > .q-card__edit {
+    display: none;
+  }
+
+  .q-card__foot {
+    align-self: end;
+    flex-wrap: wrap;
+    gap: 0 var(--q-s2);
+    min-height: 44px;
+    margin-top: 0;
+    padding: 4px 0;
+  }
+
+  .q-card__by,
+  .q-card__subs {
+    min-height: 24px;
+  }
+
+  .q-card--open > .q-card__foot {
+    grid-column: 2 / -1;
+    padding-top: 10px;
+    min-height: 0;
+  }
+
+  .q-card--open > .q-card__actions {
+    grid-column: 2 / -1;
+    grid-row: 4;
+    justify-self: end;
+  }
+
+  .q-card--open {
+    grid-template-areas:
+      "prio title more"
+      ".    body  body"
+      ".    foot  foot"
+      ".    actions actions"
+      "kids kids  kids"
+      "hint hint  hint";
+  }
+
+  /* While editing there is no "more"; the menu takes the top corner. */
+  .q-card--editing.q-card--open > .q-card__actions {
+    grid-area: more;
+    align-self: start;
+    margin: -11px -4px -11px 0;
+  }
+
+  .q-card__body {
+    padding-right: 4px;
+  }
+
+  .q-card__children {
+    margin-top: 2px;
+    margin-bottom: 8px;
+    padding-left: 11px;
+  }
+
+  /* A sub-subject is one row: title, then its menu. */
+  .q-card--child,
+  .q-card--child.q-card--open {
+    grid-template-areas:
+      "prio title actions"
+      ".    body  body"
+      ".    foot  more"
+      "hint hint  hint";
+    padding: 0;
+  }
+
+  .q-card--child > .q-card__title {
+    grid-column: 2;
+    padding: 11px 0;
+  }
+
+  .q-card--child > .q-prio {
+    margin-top: 11px;
+  }
+
+  .q-card--child > .q-card__actions,
+  .q-card--child.q-card--open > .q-card__actions {
+    grid-area: actions;
+    align-self: start;
+    margin: 0 -2px 0 0;
+  }
+
+  .q-card--child > .q-card__actions > .q-card__tick,
+  .q-card--child:not(.q-card--open) > .q-card__actions > .q-card__send {
+    display: none;
+  }
+
+  .q-card--child > .q-card__foot,
+  .q-card--child.q-card--open > .q-card__foot {
+    grid-area: foot;
+    min-height: 32px;
+    padding: 0 0 6px;
+  }
+
+  .q-card--child > .q-card__more {
+    align-self: center;
+    margin: 0 -2px 6px 0;
+    height: 32px;
+  }
+
+  .q-card--dragging,
+  .q-card--child.q-card--dragging {
+    padding: 14px 10px 5px 12px;
+  }
+}

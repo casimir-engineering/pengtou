@@ -1,0 +1,229 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Board as BoardId } from '../types';
+import { brandName } from '../brand';
+import { t, useLang } from '../lib/i18n';
+import { ListStore, useStore } from '../lib/store';
+import { setDropHandler, isDragging, type DropTarget } from '../lib/dnd';
+import { play } from '../sound';
+import { getItem, setItem } from '../lib/local';
+import { linkClick } from '../lib/router';
+import { boardTree } from '../lib/order';
+import { ListCtx, type ListCtxValue } from './context';
+import { Board } from './Board';
+import { Header, listTitle } from './Header';
+import { WhoSheet } from './WhoSheet';
+import { Toast } from './Toast';
+import { useMedia } from './hooks';
+import { preloadEditor } from './LazyEditor';
+
+export function ListPage({ listKey }: { listKey: string }) {
+  const lang = useLang();
+  const store = useMemo(() => new ListStore(listKey), [listKey]);
+  useStore(store);
+  const [who, setWho] = useState<{ first: boolean } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const wide = useMedia('(min-width: 760px)');
+  const [active, setActive] = useState<BoardId>(() => getItem<BoardId>('board:' + listKey, 'backlog'));
+  const [offline, setOffline] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [settleId, setSettleId] = useState<string | null>(null);
+  const [bumped, setBumped] = useState<BoardId | null>(null);
+  const waiters = useRef<((id: string | null) => void)[]>([]);
+  const askedFirst = useRef(false);
+
+  useEffect(() => {
+    store.start();
+    return () => store.stop();
+  }, [store]);
+
+  // first visit on this list: ask who they are
+  useEffect(() => {
+    if (store.status === 'ready' && !store.me && !askedFirst.current && !getItem('looked:' + listKey, false)) {
+      askedFirst.current = true;
+      setWho({ first: true });
+    }
+  }, [store.status]);
+
+  useEffect(() => {
+    if (store.online) return setOffline(false);
+    const id = setTimeout(() => setOffline(true), 8000);
+    return () => clearTimeout(id);
+  }, [store.online]);
+
+  useEffect(() => {
+    const v = store.view;
+    document.title = v ? listTitle(v.list, lang) + ' · ' + brandName(lang) : brandName(lang);
+  }, [store.view?.list.name, store.view?.list.nameTr, lang]);
+
+  useEffect(() => {
+    // warm the editor code while the reader is looking at the list
+    const id = setTimeout(() => preloadEditor(), 2500);
+    return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    if (!settleId) return;
+    const id = setTimeout(() => setSettleId(null), 300);
+    return () => clearTimeout(id);
+  }, [settleId]);
+
+  useEffect(() => {
+    if (!bumped) return;
+    const id = setTimeout(() => setBumped(null), 450);
+    return () => clearTimeout(id);
+  }, [bumped]);
+
+  const showBoard = (b: BoardId) => {
+    setActive(b);
+    setItem('board:' + listKey, b);
+  };
+
+  useEffect(() => {
+    setDropHandler({
+      canDrop(id, tgt: DropTarget) {
+        const s = store.subject(id);
+        if (!s) return false;
+        if (tgt.kind === 'card') {
+          if (tgt.id === id) return false;
+          const target = store.subject(tgt.id);
+          if (!target || target.parentId === id) return false;
+          if (s.parentId && (s.parentId === tgt.id || s.parentId === target.parentId)) return false;
+          return true;
+        }
+        return s.board !== tgt.board || !!s.parentId;
+      },
+      onDrop(id, tgt) {
+        const s = store.subject(id);
+        if (!s) return;
+        if (tgt.kind === 'card') {
+          play('nest');
+          store.patchSubject(id, { parentId: tgt.id });
+        } else if (s.board !== tgt.board) {
+          play('drop');
+          store.patchSubject(id, { board: tgt.board });
+          if (tgt.kind === 'tab') setBumped(tgt.board);
+        } else if (s.parentId) {
+          play('drop');
+          store.patchSubject(id, { parentId: null });
+        }
+        setSettleId(id);
+      },
+      onDragChange: setDragId,
+      onTargetChange: setDropTarget,
+    });
+    return () => setDropHandler(null);
+  }, [store]);
+
+  // swipe between boards on narrow screens
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onTouchStart = (e: TouchEvent) => {
+    const el = e.target as Element;
+    if (wide || e.touches.length !== 1 || el.closest('input, .cm-editor, pre, .q-pop, .q-scrim')) return (swipe.current = null);
+    swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s || isDragging() || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - s.x;
+    const dy = e.changedTouches[0].clientY - s.y;
+    if (Date.now() - s.t > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    showBoard(dx < 0 ? 'next' : 'backlog');
+  };
+
+  if (store.status === 'loading') return <div class="q-app" />;
+  if (store.status === 'notfound') return <NotFound />;
+  if (store.status === 'error' || !store.view)
+    return (
+      <main class="q-notfound">
+        <p class="q-notfound__text">{t('load.failed')}</p>
+        <button type="button" class="q-btn" onClick={() => location.reload()}>
+          {t('load.retry')}
+        </button>
+      </main>
+    );
+
+  const requireMe = () => {
+    if (store.me) return Promise.resolve(store.me);
+    setWho({ first: false });
+    return new Promise<string | null>((resolve) => waiters.current.push(resolve));
+  };
+
+  const closeWho = (id: string | null) => {
+    if (who?.first && !id) setItem('looked:' + listKey, true);
+    setWho(null);
+    const w = waiters.current;
+    waiters.current = [];
+    w.forEach((f) => f(id));
+  };
+
+  const ctx: ListCtxValue = {
+    store,
+    state: store.view,
+    lang,
+    requireMe,
+    editingId,
+    setEditingId,
+    wide,
+    dragId,
+    dropTarget,
+    settleId,
+    bump: setBumped,
+  };
+  const count = (b: BoardId) => boardTree(store.view!.subjects, b).length;
+
+  return (
+    <ListCtx.Provider value={ctx}>
+      <div class="q-app">
+        <Header onWho={() => setWho({ first: false })} offline={offline} />
+        <main class="q-boards" data-board={active} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+          <Board board="backlog" />
+          <Board board="next" />
+        </main>
+        <nav class="q-tabs" role="tablist" aria-label={t('board.boards')}>
+          {(['backlog', 'next'] as BoardId[]).map((b) => (
+            <button
+              key={b}
+              type="button"
+              role="tab"
+              aria-selected={active === b}
+              data-board={b}
+              data-drop={'tab:' + b}
+              class={
+                'q-tab' +
+                (active === b ? ' q-tab--on' : '') +
+                (dropTarget?.kind === 'tab' && dropTarget.board === b ? ' q-tab--drop' : '') +
+                (bumped === b ? ' q-tab--bump' : '')
+              }
+              onClick={() => showBoard(b)}
+            >
+              <span class="q-tab__in">
+                <span class="q-tab__label">{t(b === 'next' ? 'board.next' : 'board.backlog')}</span>
+                <span class="q-tab__count">{count(b)}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
+        {who && <WhoSheet first={who.first} onDone={closeWho} />}
+        <Toast />
+      </div>
+    </ListCtx.Provider>
+  );
+}
+
+export function NotFound() {
+  const lang = useLang();
+  useEffect(() => {
+    document.title = brandName(lang);
+  }, [lang]);
+  return (
+    <main class="q-notfound">
+      <h1 class="q-notfound__title">{t('nf.title')}</h1>
+      <p class="q-notfound__text">{t('nf.body')}</p>
+      <a class="q-btn" href="/" onClick={(e) => linkClick(e as MouseEvent, '/')}>
+        {t('nf.home')}
+      </a>
+    </main>
+  );
+}

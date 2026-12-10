@@ -1,0 +1,183 @@
+/* Home: make a list, or go back to one opened here before. */
+
+.q-home {
+  max-width: calc(560px + 2 * var(--q-gutter));
+  margin: 0 auto;
+  padding: calc(var(--q-s5) + env(safe-area-inset-top, 0px)) max(var(--q-gutter), 20px)
+    calc(var(--q-s8) + env(safe-area-inset-bottom, 0px));
+}
+
+.q-home__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.q-home__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s1);
+  margin-right: -6px;
+}
+
+/* The brand is plain text in the UI face; nothing here depends on what the name is. */
+.q-home__brand {
+  color: var(--q-ink);
+  font-size: var(--q-fs-md);
+  font-weight: var(--q-w-strong);
+}
+
+.q-home__title {
+  margin-top: 13vh;
+  font-size: var(--q-fs-2xl);
+  font-weight: var(--q-w-strong);
+  line-height: 1.18;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+[lang|="zh"] .q-home__title {
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+
+.q-home__lead {
+  margin-top: var(--q-s3);
+  color: var(--q-ink-2);
+  font-size: var(--q-fs-lg);
+  max-width: 30em;
+}
+
+/* <form class="q-home__new"><input class="q-input"><button class="q-btn q-btn--primary">…</button></form> */
+.q-home__new {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--q-s3);
+  margin-top: var(--q-s7);
+}
+
+.q-home__new .q-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.q-home__new .q-btn {
+  flex: none;
+  min-height: 44px;
+}
+
+.q-home__note {
+  margin-top: var(--q-s3);
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-home__error {
+  margin-top: var(--q-s3);
+  color: var(--q-red);
+  font-size: var(--q-fs-sm);
+}
+
+/* Lists opened on this device */
+.q-lists {
+  margin-top: var(--q-s8);
+}
+
+.q-lists__label {
+  padding-bottom: var(--q-s2);
+  border-bottom: 1px solid var(--q-rule);
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+  font-weight: var(--q-w-regular);
+}
+
+.q-lists__item {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s3);
+  min-height: 52px;
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: var(--q-r2);
+  box-shadow: 0 1px 0 var(--q-rule);
+  transition: background-color var(--q-t1);
+}
+
+.q-lists__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-w-medium);
+}
+
+.q-lists__when {
+  flex: none;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+  white-space: nowrap;
+}
+
+.q-lists__item > .q-icon {
+  color: var(--q-ink-4);
+  transition: transform var(--q-t1), color var(--q-t1);
+}
+
+@media (hover: hover) {
+  .q-lists__item:hover {
+    background: var(--q-hover);
+  }
+
+  .q-lists__item:hover > .q-icon {
+    color: var(--q-ink);
+    transform: translateX(2px);
+  }
+}
+
+.q-lists__item:active {
+  background: var(--q-press);
+}
+
+/* A page for an address that leads nowhere. */
+.q-notfound {
+  max-width: 30em;
+  margin: 22vh auto 0;
+  padding: 0 var(--q-gutter);
+}
+
+.q-notfound__title {
+  font-size: var(--q-fs-xl);
+  font-weight: var(--q-w-strong);
+  line-height: var(--q-lh-tight);
+}
+
+.q-notfound__text {
+  margin-top: var(--q-s2);
+  color: var(--q-ink-2);
+}
+
+.q-notfound .q-btn {
+  margin-top: var(--q-s5);
+  margin-left: calc(-1 * var(--q-s3));
+}
+
+@media (max-width: 759.98px) {
+  .q-home__title {
+    margin-top: 8vh;
+    font-size: 1.75rem;
+  }
+
+  .q-home__new {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--q-s4);
+  }
+
+  .q-lists {
+    margin-top: var(--q-s7);
+  }
+}

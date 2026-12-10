@@ -1,0 +1,401 @@
+/* Rendered Markdown. One set of rules for the read view (HTML produced from Markdown) and the
+   live editor (the same look applied through line and span classes: .md-h1, .md-quote, …).
+
+   Read view:   <div class="md"> <h2>…</h2> <p>…</p> <ul><li>…</li></ul> … </div>
+   Live editor: <div class="md md--editor"> … lines carrying .md-line plus one of the classes below … </div> */
+
+.md {
+  font-size: var(--q-fs-md);
+  line-height: var(--q-lh);
+  color: var(--q-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Vertical rhythm: blocks are separated by a top margin, the first block has none. */
+.md > * {
+  margin: 0;
+}
+
+.md > * + * {
+  margin-top: 0.6em;
+}
+
+/* Headings: modest steps, weight does the work. */
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md .md-h1,
+.md .md-h2,
+.md .md-h3 {
+  font-weight: var(--q-w-strong);
+  line-height: var(--q-lh-tight);
+  letter-spacing: var(--q-track);
+  color: var(--q-ink);
+}
+
+.md h1,
+.md .md-h1 {
+  font-size: 1.3em;
+}
+
+.md h2,
+.md .md-h2 {
+  font-size: 1.14em;
+}
+
+.md h3,
+.md h4,
+.md .md-h3 {
+  font-size: 1em;
+}
+
+.md > h1:not(:first-child),
+.md > h2:not(:first-child),
+.md > h3:not(:first-child) {
+  margin-top: 1.1em;
+}
+
+.md strong,
+.md .md-strong {
+  font-weight: var(--q-w-strong);
+}
+
+.md em,
+.md .md-em {
+  font-style: italic;
+}
+
+.md del,
+.md .md-del {
+  color: var(--q-ink-3);
+  text-decoration: line-through;
+}
+
+/* Links */
+.md a,
+.md .md-link {
+  color: var(--q-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--q-accent-tint);
+  transition: text-decoration-color var(--q-t1);
+}
+
+.md a:hover,
+.md .md-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Lists */
+.md ul,
+.md ol {
+  padding-left: 1.5em;
+}
+
+.md ul {
+  list-style: none;
+}
+
+.md ol {
+  list-style: decimal;
+}
+
+.md ol > li::marker {
+  color: var(--q-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.md li {
+  position: relative;
+}
+
+.md li + li,
+.md li > ul,
+.md li > ol {
+  margin-top: 0.25em;
+}
+
+/* Bullets are a short dash, as written by hand. */
+.md ul > li::before,
+.md .md-li::before {
+  content: "";
+  position: absolute;
+  left: -1.1em;
+  top: calc(var(--q-lh) * 0.5em);
+  width: 0.45em;
+  height: 1px;
+  background: var(--q-ink-3);
+}
+
+/* Task lists: <li class="md-task"><input type="checkbox"> text</li> (.md-task--done when ticked) */
+.md li.md-task::before,
+.md li.task-list-item::before {
+  content: none;
+}
+
+.md input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  left: -1.5em;
+  top: calc(var(--q-lh) * 0.5em - 0.5em);
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  border: 1.2px solid var(--q-ink-3);
+  border-radius: 5px;
+  background: transparent;
+  opacity: 1;
+}
+
+.md input[type="checkbox"]:not(:disabled) {
+  cursor: pointer;
+}
+
+.md input[type="checkbox"]:checked {
+  border-color: var(--q-ink-2);
+  background: var(--q-ink-2);
+}
+
+.md input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 0.3em;
+  top: 0.1em;
+  width: 0.26em;
+  height: 0.52em;
+  border: solid var(--q-sheet);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(40deg);
+}
+
+.md li.md-task--done {
+  color: var(--q-ink-3);
+}
+
+/* Quotes: a hairline in the margin. */
+.md blockquote,
+.md .md-quote {
+  padding-left: 0.9em;
+  border-left: 2px solid var(--q-rule-2);
+  border-radius: 1px;
+  color: var(--q-ink-2);
+}
+
+.md blockquote > * + * {
+  margin-top: 0.5em;
+}
+
+/* Code */
+.md code,
+.md .md-code {
+  font-family: var(--q-mono);
+  font-size: 0.88em;
+  padding: 0.1em 0.34em;
+  border-radius: var(--q-r1);
+  background: var(--q-hover);
+}
+
+.md pre,
+.md .md-pre {
+  font-family: var(--q-mono);
+  font-size: 0.86em;
+  line-height: 1.55;
+  padding: 0.75em 1em;
+  border-radius: var(--q-r2);
+  background: var(--q-hover);
+  overflow-x: auto;
+  white-space: pre;
+  -webkit-overflow-scrolling: touch;
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* Pictures */
+.md img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  height: auto;
+  border-radius: var(--q-r2);
+  box-shadow: 0 0 0 1px var(--q-rule);
+}
+
+.md hr,
+.md .md-hr {
+  height: 1px;
+  border: 0;
+  background: var(--q-rule);
+  margin: 1em 0;
+}
+
+.md table {
+  border-collapse: collapse;
+  font-size: 0.94em;
+  display: block;
+  overflow-x: auto;
+}
+
+.md th,
+.md td {
+  padding: 0.35em 0.9em 0.35em 0;
+  border-bottom: 1px solid var(--q-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.md th {
+  font-weight: var(--q-w-strong);
+}
+
+/* Short preview on a collapsed card: the first two lines, everything at body size, no pictures. */
+.md--clamp {
+  --q-clamp: 2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--q-clamp);
+  max-height: calc(var(--q-clamp) * var(--q-lh) * 1em);
+  overflow: hidden;
+  font-size: var(--q-fs-md);
+  color: var(--q-ink-2);
+}
+
+.md--clamp > *,
+.md--clamp > * + *,
+.md--clamp > h1:not(:first-child),
+.md--clamp > h2:not(:first-child),
+.md--clamp > h3:not(:first-child),
+.md--clamp li + li {
+  margin-top: 0;
+}
+
+.md--clamp h1,
+.md--clamp h2,
+.md--clamp h3,
+.md--clamp h4 {
+  font-size: 1em;
+  font-weight: var(--q-w-medium);
+  line-height: var(--q-lh);
+  letter-spacing: 0;
+  color: inherit;
+}
+
+.md--clamp img,
+.md--clamp pre,
+.md--clamp hr,
+.md--clamp table {
+  display: none;
+}
+
+.md--clamp blockquote {
+  border-left: 0;
+  padding-left: 0;
+  color: inherit;
+}
+
+/* ---- Live editor -------------------------------------------------------------------------- */
+
+/* The editing surface. Lines are blocks; the line holding the caret shows its Markdown marks. */
+.md--editor {
+  min-height: 5.2em;
+  outline: 0;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+  caret-color: var(--q-accent);
+}
+
+.md--editor .md-line,
+.md--editor .cm-line {
+  margin: 0;
+  padding-top: 0.12em;
+  padding-bottom: 0.12em;
+  white-space: pre-wrap;
+}
+
+.md--editor .md-line.md-h1,
+.md--editor .md-line.md-h2,
+.md--editor .md-line.md-h3 {
+  padding-top: 0.5em;
+}
+
+.md--editor .md-line.md-li,
+.md--editor .md-line.md-ol,
+.md--editor .md-line.md-task {
+  position: relative;
+  padding-left: 1.5em;
+}
+
+.md--editor .md-line.md-li::before {
+  left: 0.4em;
+  top: calc(var(--q-lh) * 0.5em + 0.12em);
+}
+
+.md--editor .md-line.md-task input[type="checkbox"] {
+  left: 0;
+  top: calc(var(--q-lh) * 0.5em - 0.5em + 0.12em);
+}
+
+/* The number of an ordered item, kept as text in the editor. */
+.md .md-num {
+  position: absolute;
+  left: 0;
+  width: 1.2em;
+  text-align: right;
+  color: var(--q-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Markdown marks (## , **, `, >, [ ]( ) …) while the caret is in that element: present but quiet. */
+.md .md-mark {
+  color: var(--q-ink-4);
+  font-weight: var(--q-w-regular);
+  font-style: normal;
+  font-family: var(--q-mono);
+  font-size: 0.86em;
+  letter-spacing: 0;
+}
+
+/* Placeholder for the empty editor: put the text in data-placeholder. */
+.md--editor.md--empty::before {
+  content: attr(data-placeholder);
+  color: var(--q-ink-4);
+  pointer-events: none;
+  position: absolute;
+}
+
+/* A picture still uploading. */
+.md .md-uploading {
+  display: inline-block;
+  padding: 0.1em 0.5em;
+  border-radius: var(--q-r1);
+  background: var(--q-hover);
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+/* ---- Mentions ------------------------------------------------------------------------------ */
+
+/* <span class="q-mention">@Lin</span> — in titles and descriptions. .q-mention--me when it is the reader. */
+.q-mention {
+  padding: 0.05em 0.22em;
+  margin: 0;
+  border-radius: var(--q-r1);
+  background: var(--q-accent-tint);
+  color: var(--q-accent);
+  font-weight: var(--q-w-medium);
+  white-space: nowrap;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.q-mention--me {
+  background: var(--q-accent);
+  color: var(--q-on-ink);
+}

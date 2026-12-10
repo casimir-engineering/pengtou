@@ -1,0 +1,684 @@
+/* The list page: header, the two boards, composers, and on phones the index tabs. */
+
+.q-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ---- Header ---------------------------------------------------------------------------------- */
+
+.q-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--q-s3);
+  height: calc(var(--q-header-h) + env(safe-area-inset-top, 0px));
+  max-width: calc(var(--q-page-max) + 2 * var(--q-gutter));
+  margin: 0 auto;
+  padding: env(safe-area-inset-top, 0px) var(--q-gutter) 0;
+  background: var(--q-paper);
+}
+
+/* Way back to the home page: the brand as plain text. */
+.q-header__home {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-md);
+  font-weight: var(--q-w-medium);
+  white-space: nowrap;
+  transition: color var(--q-t1);
+}
+
+.q-header__home .q-icon {
+  display: none;
+}
+
+.q-header__home::after {
+  content: "/";
+  margin-left: var(--q-s3);
+  color: var(--q-ink-4);
+  font-weight: var(--q-w-regular);
+}
+
+@media (hover: hover) {
+  .q-header__home:hover {
+    color: var(--q-ink);
+  }
+}
+
+.q-header__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.q-header__name {
+  display: flex;
+  min-width: 0;
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-w-strong);
+  line-height: var(--q-lh-tight);
+  letter-spacing: var(--q-track);
+}
+
+/* The name is a button: click to rename in place. */
+.q-header__name-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s2);
+  min-width: 0;
+  min-height: 36px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: var(--q-r2);
+  font-weight: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+.q-header__name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-header__name-btn .q-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--q-ink-4);
+  opacity: 0;
+  transition: opacity var(--q-t1);
+}
+
+@media (hover: hover) {
+  .q-header__name-btn:hover {
+    background: var(--q-hover);
+  }
+
+  .q-header__name-btn:hover .q-icon {
+    opacity: 1;
+  }
+}
+
+.q-header__name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--q-ink);
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-w-strong);
+  line-height: var(--q-lh-tight);
+  letter-spacing: var(--q-track);
+}
+
+.q-header__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s1);
+  flex: none;
+  margin-right: -6px;
+}
+
+.q-header__tools .q-conn {
+  margin-right: var(--q-s3);
+}
+
+/* Language: two words, the current one in ink. */
+.q-lang {
+  display: inline-flex;
+  align-items: center;
+  height: var(--q-tap);
+  padding: 0 4px;
+}
+
+.q-lang__opt {
+  min-width: 30px;
+  height: 100%;
+  padding: 0 5px;
+  color: var(--q-ink-4);
+  font-size: var(--q-fs-sm);
+  font-weight: var(--q-w-medium);
+  line-height: 1;
+  transition: color var(--q-t1);
+}
+
+.q-lang__opt + .q-lang__opt {
+  position: relative;
+}
+
+.q-lang__opt + .q-lang__opt::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 12px;
+  margin-top: -6px;
+  border-left: 1px solid var(--q-rule-2);
+}
+
+.q-lang__opt--on,
+.q-lang__opt[aria-pressed="true"] {
+  color: var(--q-ink);
+}
+
+@media (hover: hover) {
+  .q-lang__opt:hover {
+    color: var(--q-ink);
+  }
+}
+
+/* The reader's own avatar: opens "Who are you?". */
+.q-header__me {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.q-header__me .q-avatar {
+  box-shadow: 0 0 0 2px var(--q-paper), 0 0 0 3px transparent;
+  transition: box-shadow var(--q-t1);
+}
+
+@media (hover: hover) {
+  .q-header__me:hover .q-avatar {
+    box-shadow: 0 0 0 2px var(--q-paper), 0 0 0 3px var(--q-rule-2);
+  }
+}
+
+/* ---- Boards ---------------------------------------------------------------------------------- */
+
+.q-boards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--q-s7);
+  align-items: start;
+  max-width: calc(var(--q-page-max) + 2 * var(--q-gutter));
+  margin: 0 auto;
+  padding: var(--q-s5) var(--q-gutter) var(--q-s8);
+}
+
+.q-board {
+  position: relative;
+  min-width: 0;
+  min-height: 60vh;
+  padding: var(--q-s3);
+  margin: calc(-1 * var(--q-s3));
+  border-radius: var(--q-r3);
+  transition: background-color var(--q-t2), box-shadow var(--q-t2);
+}
+
+/* A card is held over this board: let go to move it here. */
+.q-board--drop {
+  background: var(--q-accent-wash);
+  box-shadow: inset 0 0 0 1px var(--q-accent-tint), inset 0 0 0 1px var(--q-accent-tint);
+}
+
+.q-board__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--q-s2);
+  padding: 0 var(--q-s2) var(--q-s3);
+}
+
+.q-board__title {
+  font-size: var(--q-fs-xl);
+  font-weight: var(--q-w-strong);
+  line-height: var(--q-lh-tight);
+  letter-spacing: var(--q-track);
+}
+
+.q-board__count {
+  color: var(--q-ink-4);
+  font-size: var(--q-fs-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-board__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: var(--q-s4);
+}
+
+/* Between open subjects and the ones already talked about. */
+.q-board__divider {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s3);
+  margin: var(--q-s5) var(--q-s2) var(--q-s1);
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-board__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--q-rule);
+}
+
+/* Empty board */
+.q-empty {
+  margin-top: var(--q-s5);
+  padding: 0 var(--q-s2) 0 calc(var(--q-margin) + var(--q-s2));
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-md);
+  max-width: 34em;
+}
+
+/* ---- Composer: a line to write the next subject on ------------------------------------------- */
+
+.q-composer {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--q-margin) minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0 var(--q-s2);
+  border-bottom: 1px solid var(--q-rule-2);
+  transition: border-color var(--q-t1);
+}
+
+.q-composer:focus-within,
+.q-composer--open {
+  border-bottom-color: var(--q-ink);
+}
+
+.q-composer__plus {
+  grid-column: 1;
+  color: var(--q-ink-4);
+  transition: color var(--q-t1);
+}
+
+.q-composer:focus-within .q-composer__plus,
+.q-composer--open .q-composer__plus {
+  color: var(--q-ink);
+}
+
+/* Title line: an <input>, or a one-line contenteditable when it has to show mention chips. */
+.q-composer__title {
+  grid-column: 2;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-w-medium);
+  line-height: 24px;
+  outline: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.q-composer__title:empty::before {
+  content: attr(data-placeholder);
+  color: var(--q-ink-4);
+  font-weight: var(--q-w-regular);
+}
+
+.q-composer__title::placeholder {
+  font-weight: var(--q-w-regular);
+}
+
+.q-composer__add {
+  grid-column: 3;
+  margin-left: var(--q-s2);
+}
+
+/* Everything under the title line only exists while writing. */
+.q-composer__more {
+  grid-column: 2 / -1;
+  display: none;
+  padding-bottom: var(--q-s2);
+}
+
+.q-composer--open .q-composer__more {
+  display: block;
+}
+
+.q-composer__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: var(--q-s2);
+}
+
+.q-composer__chips:empty {
+  display: none;
+}
+
+.q-composer__desc {
+  position: relative;
+  min-height: 3.2em;
+  padding-bottom: var(--q-s2);
+}
+
+.q-composer__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s2);
+  margin-left: -7px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-composer__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-kbd {
+  font-family: var(--q-mono);
+  font-size: 0.92em;
+  color: var(--q-ink-2);
+}
+
+/* A picture is being dragged over the composer or an editor. */
+.q-composer--filedrop,
+.q-editor--filedrop {
+  background: var(--q-accent-wash);
+  box-shadow: 0 0 0 1px var(--q-accent-tint);
+  border-radius: var(--q-r2);
+}
+
+/* ---- Index tabs (phones only) ---------------------------------------------------------------- */
+
+.q-tabs {
+  display: none;
+}
+
+/* ---- Phone layout ---------------------------------------------------------------------------- */
+
+@media (max-width: 759.98px) {
+  .q-header {
+    gap: var(--q-s1);
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--q-tabs-w) + env(safe-area-inset-right, 0px) + 6px);
+  }
+
+  /* The brand folds into a back arrow. */
+  .q-header__home {
+    width: 40px;
+    height: 44px;
+    justify-content: center;
+  }
+
+  .q-header__home .q-icon {
+    display: block;
+  }
+
+  .q-header__brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .q-header__home::after {
+    content: none;
+  }
+
+  .q-header__name-btn {
+    min-height: 44px;
+    margin-left: -4px;
+    padding: 0 4px;
+  }
+
+  .q-header__name-btn .q-icon {
+    display: none;
+  }
+
+  .q-header__tools {
+    gap: 0;
+    margin-right: 0;
+  }
+
+  .q-header__tools .q-conn {
+    margin-right: 2px;
+  }
+
+  /* Only the dot on a phone: the name of the list needs the room. */
+  .q-header__tools .q-conn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .q-lang {
+    padding: 0;
+  }
+
+  .q-lang__opt {
+    min-width: 26px;
+    padding: 0 3px;
+  }
+
+  /* Three small tools share the row with the list's name. */
+  .q-header__tools > .q-iconbtn {
+    width: 36px;
+  }
+
+  .q-header__me {
+    width: 36px;
+  }
+
+  .q-header__me .q-avatar {
+    --size: 28px;
+    font-size: 11px;
+  }
+
+  /* One board at a time: data-board on .q-boards says which. */
+  .q-boards {
+    display: block;
+    padding: 0 calc(var(--q-gutter) + var(--q-tabs-w) + env(safe-area-inset-right, 0px))
+      calc(var(--q-s8) + env(safe-area-inset-bottom, 0px)) max(var(--q-gutter), env(safe-area-inset-left, 0px));
+  }
+
+  .q-board {
+    min-height: calc(100vh - var(--q-header-h));
+    min-height: calc(100dvh - var(--q-header-h));
+    margin: 0 -8px;
+    padding: 0 8px;
+    border-radius: 0;
+  }
+
+  .q-boards[data-board="backlog"] > .q-board--next,
+  .q-boards[data-board="next"] > .q-board--backlog {
+    display: none;
+  }
+
+  /* The board that just came in slides a little from its side. */
+  .q-boards[data-board="next"] > .q-board--next {
+    animation: q-board-from-right var(--q-t2) var(--q-ease);
+  }
+
+  .q-boards[data-board="backlog"] > .q-board--backlog {
+    animation: q-board-from-left var(--q-t2) var(--q-ease);
+  }
+
+  /* The tabs name the board; no second title. */
+  .q-board__head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    padding: 0;
+  }
+
+  .q-board--drop {
+    background: none;
+    box-shadow: none;
+  }
+
+  /* The composer stays under the header, above the keyboard. */
+  .q-composer {
+    position: sticky;
+    top: calc(var(--q-header-h) + env(safe-area-inset-top, 0px));
+    z-index: 20;
+    margin: 0 -8px;
+    padding: 0 8px;
+    background: var(--q-paper);
+  }
+
+  .q-composer--open {
+    max-height: calc(100vh - var(--q-header-h) - 24px);
+    max-height: calc(100dvh - var(--q-header-h) - 24px);
+    overflow-y: auto;
+    box-shadow: var(--q-shadow-under);
+  }
+
+  .q-composer__title {
+    min-height: 48px;
+    padding: 12px 0;
+  }
+
+  .q-composer__desc {
+    max-height: 30vh;
+    overflow-y: auto;
+  }
+
+  .q-composer__hint {
+    visibility: hidden;
+  }
+
+  .q-board__list {
+    margin-top: var(--q-s3);
+  }
+
+  .q-empty {
+    padding-left: var(--q-margin);
+  }
+
+  /* The index tabs: a strip down the right edge, like the thumb index of an address book.
+     Labels are whole lines of text turned a quarter turn (never upright stacked characters). */
+  .q-tabs {
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: calc(var(--q-tabs-w) + env(safe-area-inset-right, 0px));
+    padding: 0 env(safe-area-inset-right, 0px) 0 0;
+  }
+
+  /* The strip is a veil over the sky, in pieces: above the tabs, the closed tabs, below the tabs.
+     The open tab has no veil, so the page shows through it. */
+  .q-tabs::before,
+  .q-tabs::after {
+    content: "";
+    flex: 1 1 0;
+    background: var(--q-paper-2);
+    box-shadow: inset 1px 0 0 var(--q-rule);
+  }
+
+  .q-tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 132px;
+    padding: 14px 0;
+    background: var(--q-paper-2);
+    box-shadow: inset 1px 0 0 var(--q-rule);
+    color: var(--q-ink-3);
+    transition: background-color var(--q-t2), color var(--q-t2), box-shadow var(--q-t2);
+  }
+
+  /* A wider invisible hit area so the thumb does not have to aim. */
+  .q-tab::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -10px;
+    right: 0;
+  }
+
+  .q-tab__in {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    -webkit-writing-mode: vertical-rl;
+    writing-mode: vertical-rl;
+    -webkit-text-orientation: sideways;
+    text-orientation: sideways;
+    font-size: var(--q-fs-sm);
+    font-weight: var(--q-w-medium);
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .q-tab__count {
+    color: var(--q-ink-4);
+    font-weight: var(--q-w-regular);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The open board's tab is part of the page: same paper, the edge line opens around it. */
+  .q-tab--on,
+  .q-tab[aria-selected="true"] {
+    background: transparent;
+    color: var(--q-ink);
+    border-radius: 0 var(--q-r3) var(--q-r3) 0;
+    box-shadow: inset 0 1px 0 var(--q-rule), inset -1px 0 0 var(--q-rule), inset 0 -1px 0 var(--q-rule);
+  }
+
+  .q-tab--on .q-tab__count,
+  .q-tab[aria-selected="true"] .q-tab__count {
+    color: var(--q-ink-3);
+  }
+
+  /* A card is held over this tab: let go to move it to that board. */
+  .q-tab--drop {
+    background: var(--q-accent-tint);
+    color: var(--q-accent);
+    box-shadow: inset 0 0 0 1px var(--q-accent);
+  }
+
+  /* A card has just been sent to this board. */
+  .q-tab--bump {
+    animation: q-tab-bump 420ms var(--q-ease);
+  }
+}
+
+@keyframes q-board-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes q-board-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
+@keyframes q-tab-bump {
+  30% {
+    transform: translateX(-4px);
+    color: var(--q-ink);
+  }
+}

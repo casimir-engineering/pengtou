@@ -1,0 +1,10 @@
+node_modules/
+web/dist/
+data/
+*.log
+.DS_Store
+.env*
+design/screenshots/
+design/mock.html
+design/sky-data.js
+design/assets/

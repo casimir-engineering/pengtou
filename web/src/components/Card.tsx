@@ -1,0 +1,417 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Subject } from '../types';
+import { langAttr, t } from '../lib/i18n';
+import { pressStart } from '../lib/dnd';
+import { play } from '../sound';
+import { excerptMarkdown, firstImage, toggleTask } from '../lib/markdown';
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconCheck,
+  IconChevronDown,
+  IconDots,
+  IconNest,
+  IconPencil,
+  IconStar,
+  IconTrash,
+  IconUnnest,
+} from '../icons';
+import { displayed, useList } from './context';
+import { Avatar } from './Avatar';
+import { InlineText, Markdown } from './Markdown';
+import { PrioMark, PrioRow, prioLabel } from './Prio';
+import { useDismiss } from './hooks';
+import { useEditorModule } from './LazyEditor';
+import type { MdEditorApi } from '../editor/MdEditor';
+
+type Pop = null | { kind: 'prio' | 'menu'; style: Record<string, string>; up: boolean };
+
+/** Glide a card from where it was to where it is now (it has just changed board). */
+function travel(id: string, from: DOMRect) {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`.q-card[data-id="${id}"]`) as HTMLElement | null;
+      if (!el) return;
+      const to = el.getBoundingClientRect();
+      el.style.transition = 'none';
+      el.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px)`;
+      void el.offsetWidth;
+      el.style.transition = '';
+      el.classList.add('q-card--travel');
+      el.style.transform = '';
+      setTimeout(() => el.classList.remove('q-card--travel'), 380);
+    }),
+  );
+}
+
+export function Card({ subject: s, children = [], child }: { subject: Subject; children?: Subject[]; child?: boolean }) {
+  const ctx = useList();
+  const { store, state, lang, editingId, setEditingId, wide } = ctx;
+  const [open, setOpen] = useState(false);
+  const [original, setOriginal] = useState(false);
+  const [pop, setPop] = useState<Pop>(null);
+  const [tipOpen, setTipOpen] = useState(false);
+  const [anim, setAnim] = useState<string | null>(() => (store.isNew(s.id) ? 'q-card--enter' : null));
+  const el = useRef<HTMLLIElement>(null);
+  const prioBtn = useRef<HTMLButtonElement>(null);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const editorApi = useRef<MdEditorApi | null>(null);
+  const tipTimer = useRef<number>();
+  const longPressed = useRef(false);
+  useDismiss([popRef, prioBtn, menuBtn], !!pop, () => setPop(null));
+
+  const editing = editingId === s.id;
+  const editor = useEditorModule(editing);
+  const view = displayed(s, lang, original);
+  const author = store.person(s.authorId);
+  const toNext = s.board === 'backlog';
+  const description = view.description;
+  const thumb = !open && description ? firstImage(description) : null;
+  const excerpt = !open && description ? excerptMarkdown(description) : '';
+  const isOpen = open || editing;
+
+  useEffect(() => {
+    if (!anim) return;
+    const id = setTimeout(() => setAnim(null), anim === 'q-card--enter' ? 300 : 260);
+    return () => clearTimeout(id);
+  }, [anim]);
+  useEffect(() => {
+    if (ctx.settleId === s.id) setAnim('q-card--settle');
+  }, [ctx.settleId]);
+  useLayoutEffect(() => {
+    if (editing) titleRef.current?.focus();
+  }, [editing]);
+
+  const openPop = (kind: 'prio' | 'menu', btn: HTMLElement | null) => {
+    if (pop?.kind === kind) return setPop(null);
+    if (!btn || !el.current) return;
+    const card = el.current;
+    const r = btn.getBoundingClientRect();
+    const up = r.bottom + 330 > window.innerHeight && r.top > 340;
+    const style: Record<string, string> = {};
+    if (up) style.bottom = card.clientHeight - btn.offsetTop + 4 + 'px';
+    else style.top = btn.offsetTop + btn.offsetHeight + 4 + 'px';
+    if (kind === 'prio') style.left = Math.max(0, btn.offsetLeft - 4) + 'px';
+    else style.right = Math.max(4, card.clientWidth - (btn.offsetLeft + btn.offsetWidth)) + 'px';
+    setPop({ kind, style, up });
+  };
+
+  const send = () => {
+    setPop(null);
+    play('send');
+    const board = toNext ? 'next' : 'backlog';
+    if (!wide) {
+      setAnim('q-card--leave-right');
+      setTimeout(() => {
+        store.patchSubject(s.id, { board });
+        ctx.bump(board);
+      }, 240);
+      return;
+    }
+    const from = el.current?.getBoundingClientRect();
+    store.patchSubject(s.id, { board });
+    if (from) travel(s.id, from);
+  };
+
+  const remove = () => {
+    setPop(null);
+    if (editing) setEditingId(null);
+    setAnim('q-card--leave');
+    setTimeout(() => store.deleteSubject(s.id, () => play('undo')), 180);
+  };
+
+  const cls = [
+    'q-card',
+    child && 'q-card--child',
+    isOpen && 'q-card--open',
+    editing && 'q-card--editing',
+    s.discussed && 'q-card--discussed',
+    ctx.dragId === s.id && 'q-card--ghost',
+    ctx.dropTarget?.kind === 'card' && ctx.dropTarget.id === s.id && 'q-card--drop-nest',
+    anim,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const sendLabel = toNext ? t('card.toNext') : t('card.toBacklog');
+  const SendIcon = toNext ? IconArrowRight : IconArrowLeft;
+
+  return (
+    <li
+      class={cls}
+      ref={el}
+      data-id={s.id}
+      data-drop={editing ? undefined : 'card:' + s.id}
+      onPointerDown={(e) => !editing && el.current && pressStart(e as PointerEvent, s.id, el.current)}
+    >
+      <button
+        type="button"
+        ref={prioBtn}
+        class={'q-prio' + (s.priority ? '' : ' q-prio--none')}
+        aria-haspopup="true"
+        aria-expanded={pop?.kind === 'prio'}
+        aria-label={prioLabel(s.priority)}
+        onClick={() => openPop('prio', prioBtn.current)}
+      >
+        {s.priority ? <PrioMark value={s.priority} /> : <IconStar />}
+      </button>
+
+      {editing ? (
+        <input
+          ref={titleRef}
+          class="q-card__title-input"
+          defaultValue={s.title}
+          aria-label={t('card.subject')}
+          maxLength={200}
+          lang={langAttr(s.title, s.lang)}
+          onKeyDown={(e) => {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              setEditingId(null);
+            } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              editorApi.current?.focus();
+            } else if (e.key === 'Escape') {
+              setEditingId(null);
+            }
+          }}
+        />
+      ) : (
+        <h3 class="q-card__title" lang={view.lang}>
+          <InlineText text={view.title} people={state.people} me={store.me} />
+        </h3>
+      )}
+
+      <div class="q-card__actions">
+        {!editing && (
+          <>
+            <button
+              type="button"
+              class="q-iconbtn q-card__tick"
+              aria-pressed={s.discussed}
+              aria-label={s.discussed ? t('card.markNotDiscussed') : t('card.markDiscussed')}
+              data-tip={s.discussed ? t('card.markNotDiscussed') : t('card.markDiscussed')}
+              onClick={() => store.patchSubject(s.id, { discussed: !s.discussed })}
+            >
+              <span class="q-tick">
+                <IconCheck />
+              </span>
+            </button>
+            <button
+              type="button"
+              class="q-iconbtn q-card__edit"
+              aria-label={t('card.edit')}
+              data-tip={t('card.edit')}
+              onClick={() => setEditingId(s.id)}
+            >
+              <IconPencil />
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          ref={menuBtn}
+          class="q-iconbtn q-card__menu"
+          aria-haspopup="menu"
+          aria-expanded={pop?.kind === 'menu'}
+          aria-label={t('card.actions')}
+          onClick={() => openPop('menu', menuBtn.current)}
+        >
+          <IconDots />
+        </button>
+        {!editing && (
+          <button
+            type="button"
+            class="q-iconbtn q-card__send"
+            aria-label={sendLabel}
+            data-tip={sendLabel}
+            data-tip-side="end"
+            data-tip-open={tipOpen ? '' : undefined}
+            onPointerDown={(e) => {
+              longPressed.current = false;
+              if (e.pointerType !== 'touch') return;
+              clearTimeout(tipTimer.current);
+              tipTimer.current = window.setTimeout(() => {
+                longPressed.current = true;
+                setTipOpen(true);
+                tipTimer.current = window.setTimeout(() => setTipOpen(false), 1500);
+              }, 450);
+            }}
+            onPointerUp={() => {
+              if (!longPressed.current) clearTimeout(tipTimer.current);
+            }}
+            onPointerCancel={() => clearTimeout(tipTimer.current)}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={() => {
+              if (longPressed.current) {
+                longPressed.current = false;
+                return;
+              }
+              send();
+            }}
+          >
+            <SendIcon />
+          </button>
+        )}
+      </div>
+
+      {editing ? (
+        <div class="q-card__body">
+          {editor ? (
+            <editor.CardEditor subject={s} titleRef={titleRef} apiRef={editorApi} onClose={() => setEditingId(null)} />
+          ) : (
+            <div class="q-editor" />
+          )}
+        </div>
+      ) : description ? (
+        <div class="q-card__body" onClick={() => !open && setOpen(true)}>
+          {open ? (
+            <Markdown
+              text={description}
+              people={state.people}
+              me={store.me}
+              lang={view.lang}
+              nodrag
+              onToggleTask={(i) => store.patchSubject(s.id, { description: toggleTask(s.description, i) })}
+            />
+) : excerpt ? (
+            <Markdown class="md--clamp" text={excerpt} people={state.people} me={store.me} lang={view.lang} />
+          ) : null}
+          {thumb && <img class="q-card__thumb" src={thumb} alt="" loading="lazy" decoding="async" />}
+        </div>
+      ) : null}
+
+      {!editing && (
+        <div class="q-card__foot">
+          <span class="q-card__by">
+            <Avatar person={author} size="xs" />
+            <span class="q-card__by-name" lang={author ? langAttr(author.name) : undefined}>
+              {author?.name}
+            </span>
+          </span>
+          {children.length > 0 && (
+            <span
+              class="q-card__subs"
+              aria-label={children.length === 1 ? t('card.sub.one') : t('card.sub.many', { n: children.length })}
+            >
+              <IconNest class="q-icon--sm" />
+              {children.length}
+            </span>
+          )}
+          {open && view.foreign && (
+            <span class="q-card__tr">
+              {original ? t('card.original') : t('card.translated')}{' '}
+              <button type="button" class="q-link" onClick={() => setOriginal(!original)}>
+                {original ? t('card.showTranslation') : t('card.showOriginal')}
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+
+      {!editing && description ? (
+        <button
+          type="button"
+          class="q-iconbtn q-card__more"
+          aria-expanded={open}
+          aria-label={open ? t('card.less') : t('card.more')}
+          onClick={() => setOpen(!open)}
+        >
+          <IconChevronDown />
+        </button>
+      ) : null}
+
+      {children.length > 0 && (
+        <ol class="q-card__children">
+          {children.map((c) => (
+            <Card key={c.id} subject={c} child />
+          ))}
+        </ol>
+      )}
+
+      {ctx.dropTarget?.kind === 'card' && ctx.dropTarget.id === s.id && (
+        <div class="q-card__nest-hint">
+          <IconNest class="q-icon--sm" />
+          {t('card.nestHint')}
+        </div>
+      )}
+
+      {pop?.kind === 'prio' && (
+        <div class={'q-pop q-prio-menu' + (pop.up ? ' q-pop--up' : '')} ref={popRef} style={pop.style}>
+          <PrioRow
+            value={s.priority}
+            onChange={(p) => {
+              setPop(null);
+              if (p !== s.priority) store.patchSubject(s.id, { priority: p });
+            }}
+          />
+        </div>
+      )}
+      {pop?.kind === 'menu' && (
+        <div class={'q-pop q-menu' + (pop.up ? ' q-pop--up' : '')} role="menu" ref={popRef} style={pop.style}>
+          <PrioRow
+            value={s.priority}
+            onChange={(p) => {
+              setPop(null);
+              if (p !== s.priority) store.patchSubject(s.id, { priority: p });
+            }}
+          />
+          <div class="q-pop__sep" />
+          {!editing && (
+            <button
+              type="button"
+              role="menuitem"
+              class="q-pop__item"
+              onClick={() => {
+                setPop(null);
+                setEditingId(s.id);
+              }}
+            >
+              <IconPencil />
+              <span class="q-pop__text">{t('card.edit')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            class="q-pop__item"
+            onClick={() => {
+              setPop(null);
+              store.patchSubject(s.id, { discussed: !s.discussed });
+            }}
+          >
+            <IconCheck />
+            <span class="q-pop__text">{s.discussed ? t('card.markNotDiscussed') : t('card.markDiscussed')}</span>
+          </button>
+          <button type="button" role="menuitem" class="q-pop__item" onClick={send}>
+            <SendIcon />
+            <span class="q-pop__text">{sendLabel}</span>
+          </button>
+          {s.parentId && (
+            <button
+              type="button"
+              role="menuitem"
+              class="q-pop__item"
+              onClick={() => {
+                setPop(null);
+                play('drop');
+                store.patchSubject(s.id, { parentId: null });
+              }}
+            >
+              <IconUnnest />
+              <span class="q-pop__text">{t('card.unnest')}</span>
+            </button>
+          )}
+          <div class="q-pop__sep" />
+          <button type="button" role="menuitem" class="q-pop__item" onClick={remove}>
+            <IconTrash />
+            <span class="q-pop__text">{t('card.delete')}</span>
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}

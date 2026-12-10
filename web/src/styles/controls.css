@@ -1,0 +1,391 @@
+/* Small shared pieces: icons, buttons, inputs, avatars, priority marks, tooltips. */
+
+/* ---- Icons --------------------------------------------------------------------------------- */
+
+.q-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.q-icon--sm {
+  width: 14px;
+  height: 14px;
+}
+
+.q-icon--fill {
+  fill: currentColor;
+}
+
+/* ---- Icon button: a quiet square hit area around one icon ------------------------------------ */
+
+.q-iconbtn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--q-tap);
+  height: var(--q-tap);
+  border-radius: var(--q-r-pill);
+  color: var(--q-ink-3);
+  transition: background-color var(--q-t1), color var(--q-t1), opacity var(--q-t1);
+}
+
+.q-iconbtn:active {
+  background: var(--q-press);
+}
+
+.q-iconbtn[aria-pressed="true"],
+.q-iconbtn--on {
+  color: var(--q-ink);
+}
+
+@media (hover: hover) {
+  .q-iconbtn:hover {
+    background: var(--q-hover);
+    color: var(--q-ink);
+  }
+}
+
+/* ---- Buttons --------------------------------------------------------------------------------- */
+
+.q-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--q-s2);
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--q-r-pill);
+  font-size: var(--q-fs-md);
+  font-weight: var(--q-w-medium);
+  line-height: 1.2;
+  color: var(--q-ink-2);
+  white-space: nowrap;
+  transition: background-color var(--q-t1), color var(--q-t1), opacity var(--q-t1);
+}
+
+.q-btn:active {
+  background: var(--q-press);
+}
+
+@media (hover: hover) {
+  .q-btn:hover {
+    background: var(--q-hover);
+    color: var(--q-ink);
+  }
+}
+
+/* The one solid button on a screen. */
+.q-btn--primary {
+  padding: 0 18px;
+  background: var(--q-ink);
+  color: var(--q-on-ink);
+}
+
+.q-btn--primary:active {
+  background: var(--q-ink);
+  opacity: 0.8;
+}
+
+@media (hover: hover) {
+  .q-btn--primary:hover {
+    background: var(--q-ink);
+    color: var(--q-on-ink);
+    opacity: 0.88;
+  }
+}
+
+.q-btn:disabled,
+.q-btn[aria-disabled="true"] {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Inline text button, e.g. "show original". */
+.q-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--q-rule-2);
+}
+
+@media (hover: hover) {
+  .q-link:hover {
+    color: var(--q-ink);
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ---- Text input: a line to write on ---------------------------------------------------------- */
+
+.q-input {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--q-rule-2);
+  font-size: var(--q-fs-lg);
+  line-height: var(--q-lh-tight);
+  transition: border-color var(--q-t1);
+}
+
+.q-input:focus {
+  border-bottom-color: var(--q-ink);
+}
+
+/* ---- Avatars: a photo, or initials on a tint of the person's colour ---------------------------
+   <span class="q-avatar q-avatar--sm" style="--c:#7a5cff">RA</span>
+   <span class="q-avatar q-avatar--sm"><img src="…" alt=""></span>                                */
+
+.q-avatar {
+  --c: var(--q-ink-3);
+  --size: 32px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--c);
+  color: #fff;
+  font-size: calc(var(--size) * 0.4);
+  font-weight: var(--q-w-strong);
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .q-avatar {
+    background: color-mix(in srgb, var(--c) 20%, var(--q-sheet));
+    color: color-mix(in srgb, var(--c) 62%, var(--q-ink));
+  }
+}
+
+.q-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.q-avatar--xs {
+  --size: 18px;
+  font-size: 9px;
+}
+
+.q-avatar--sm {
+  --size: 24px;
+  font-size: 10.5px;
+}
+
+.q-avatar--md {
+  --size: 32px;
+}
+
+.q-avatar--lg {
+  --size: 60px;
+}
+
+/* A Chinese name shows one character, a little larger. */
+.q-avatar[lang|="zh"] {
+  font-size: calc(var(--size) * 0.5);
+  font-weight: var(--q-w-medium);
+  line-height: 1;
+}
+
+/* ---- Priority marks -------------------------------------------------------------------------- */
+
+/* ★ / ★★ / ★★★ : <span class="q-stars"><svg class="q-icon q-icon--fill">…star…</svg>…</span> */
+.q-stars {
+  display: inline-flex;
+  align-items: center;
+  color: var(--q-ink-2);
+}
+
+.q-stars .q-icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.2;
+}
+
+/* The red "!" — a seal, the only loud thing on the page. <span class="q-seal">!</span> */
+.q-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--q-red);
+  color: var(--q-on-red);
+  font-family: var(--q-font);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* ---- Chips: what a /command set in the composer ---------------------------------------------- */
+
+.q-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--q-r-pill);
+  background: var(--q-hover);
+  color: var(--q-ink-2);
+  font-size: var(--q-fs-sm);
+  line-height: 1.2;
+}
+
+.q-chip__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-chip__x {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--q-ink-3);
+}
+
+.q-chip__x .q-icon {
+  width: 12px;
+  height: 12px;
+}
+
+@media (hover: hover) {
+  .q-chip__x:hover {
+    background: var(--q-hover);
+    color: var(--q-ink);
+  }
+}
+
+/* ---- Tooltips ----------------------------------------------------------------------------------
+   <button data-tip="Add to next meeting subjects">…</button>
+   Shown on hover and keyboard focus; on touch, set data-tip-open on long-press and remove it after. */
+
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 60;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translate(-50%, 3px);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--q-ink);
+  color: var(--q-on-ink);
+  font-family: var(--q-font);
+  font-size: var(--q-fs-xs);
+  font-weight: var(--q-w-medium);
+  font-style: normal;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--q-t1), transform var(--q-t1);
+}
+
+[lang|="zh"] [data-tip]::after,
+[lang|="zh"][data-tip]::after {
+  font-family: var(--q-font-zh);
+}
+
+[data-tip]:focus-visible::after,
+[data-tip][data-tip-open]::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (hover: hover) {
+  [data-tip]:hover::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    transition-delay: 350ms;
+  }
+}
+
+/* Tooltips near the right edge open towards the left; below when there is no room above. */
+[data-tip][data-tip-side~="end"]::after {
+  left: auto;
+  right: 0;
+  transform: translate(0, 3px);
+}
+
+[data-tip][data-tip-side~="end"]:focus-visible::after,
+[data-tip][data-tip-side~="end"][data-tip-open]::after {
+  transform: none;
+}
+
+[data-tip][data-tip-side~="below"]::after {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+@media (hover: hover) {
+  [data-tip][data-tip-side~="end"]:hover::after {
+    transform: none;
+  }
+}
+
+/* ---- Connection hint ------------------------------------------------------------------------- */
+
+.q-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+  white-space: nowrap;
+}
+
+.q-conn::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--q-ink-4);
+  animation: q-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes q-breathe {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ---- Theme button: one button, three states ---------------------------------------------------
+   <button class="q-iconbtn q-theme" data-mode="auto|light|dark" aria-label="…" data-tip="…">icon</button>
+   The icon and the tooltip name the current state; a click moves to the next one. */
+
+.q-theme .q-icon {
+  transition: transform var(--q-t2) var(--q-ease);
+}
+
+.q-theme:active .q-icon {
+  transform: rotate(30deg);
+}

@@ -1,0 +1,516 @@
+/* Things that float above the page: popovers, menus, the "Who are you?" sheet, the undo toast. */
+
+/* ---- Popover: a small sheet next to what opened it --------------------------------------------
+   The app positions it (left/top, or right/bottom) inside a position:relative parent or on <body>.
+   Add .q-pop--up when it opens upwards.                                                          */
+
+.q-pop {
+  position: absolute;
+  z-index: 70;
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 24px));
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: var(--q-r3);
+  background: var(--q-pop);
+  box-shadow: var(--q-shadow-pop);
+  font-size: var(--q-fs-md);
+  line-height: 1.35;
+  transform-origin: top left;
+  animation: q-pop-in var(--q-t1) var(--q-ease);
+}
+
+.q-pop--up {
+  transform-origin: bottom left;
+}
+
+@keyframes q-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+
+/* A line that says what is being asked, e.g. "Which subject does it go under?" */
+.q-pop__label {
+  padding: 8px 10px 6px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-pop__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--q-r2);
+  color: var(--q-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The row the keyboard is on (and the one under the pointer). */
+.q-pop__item--active,
+.q-pop__item[aria-selected="true"] {
+  background: var(--q-hover);
+}
+
+@media (hover: hover) {
+  .q-pop__item:hover {
+    background: var(--q-hover);
+  }
+}
+
+.q-pop__item:active {
+  background: var(--q-press);
+}
+
+.q-pop__item > .q-icon {
+  color: var(--q-ink-3);
+}
+
+.q-pop__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The part of the name already typed. */
+.q-pop__match {
+  font-weight: var(--q-w-strong);
+}
+
+/* /commands: the word, then what it does. */
+.q-pop__cmd {
+  flex: none;
+  min-width: 68px;
+  font-family: var(--q-mono);
+  font-size: 0.88em;
+  color: var(--q-ink);
+}
+
+.q-pop__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-pop__hint--end {
+  flex: none;
+}
+
+.q-pop__mark {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 34px;
+}
+
+.q-pop__empty {
+  padding: 10px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-pop__sep {
+  height: 1px;
+  margin: 4px 10px;
+  background: var(--q-rule);
+}
+
+/* ---- Card menu (⋯) --------------------------------------------------------------------------- */
+
+.q-menu {
+  min-width: 210px;
+  transform-origin: top right;
+}
+
+.q-menu .q-pop__item {
+  min-height: 38px;
+}
+
+/* ---- Priority choice: five marks in a row ----------------------------------------------------
+   Used alone as a popover (<div class="q-pop q-prio-menu">) and as the first row of the card menu. */
+
+.q-prio-menu {
+  min-width: 0;
+}
+
+.q-prio-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.q-menu .q-prio-row {
+  padding: 2px 4px;
+}
+
+.q-prio-row__opt {
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 7px;
+  border-radius: var(--q-r2);
+  color: var(--q-ink-3);
+}
+
+.q-prio-row__opt--on,
+.q-prio-row__opt[aria-checked="true"] {
+  background: var(--q-hover);
+  box-shadow: inset 0 0 0 1px var(--q-rule-2);
+}
+
+@media (hover: hover) {
+  .q-prio-row__opt:hover {
+    background: var(--q-hover);
+  }
+}
+
+/* ---- Sheet: "Who are you?" ------------------------------------------------------------------- */
+
+.q-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: var(--q-s4);
+  background: var(--q-scrim);
+  overflow-y: auto;
+  animation: q-fade-in var(--q-t2) ease-out;
+}
+
+.q-sheet {
+  width: min(520px, 100%);
+  padding: var(--q-s6);
+  border-radius: var(--q-r4);
+  background: var(--q-pop);
+  box-shadow: var(--q-shadow-pop);
+  animation: q-sheet-in 260ms var(--q-ease);
+}
+
+.q-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--q-s3);
+}
+
+.q-sheet__title {
+  flex: 1 1 auto;
+  font-size: var(--q-fs-xl);
+  font-weight: var(--q-w-strong);
+  line-height: var(--q-lh-tight);
+  letter-spacing: var(--q-track);
+}
+
+.q-sheet__close {
+  margin: -6px -8px 0 0;
+}
+
+.q-sheet__sub {
+  margin-top: 6px;
+  color: var(--q-ink-2);
+}
+
+/* People to pick from */
+.q-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 2px;
+  margin: var(--q-s5) -8px 0;
+}
+
+.q-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 6px 12px;
+  border-radius: var(--q-r3);
+  transition: background-color var(--q-t1);
+}
+
+.q-person:active {
+  background: var(--q-press);
+}
+
+@media (hover: hover) {
+  .q-person:hover {
+    background: var(--q-hover);
+  }
+}
+
+.q-person__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--q-ink-2);
+  font-size: var(--q-fs-sm);
+  font-weight: var(--q-w-medium);
+  line-height: 1.3;
+}
+
+/* The person this device is currently set to. */
+.q-person--me .q-avatar {
+  box-shadow: 0 0 0 2px var(--q-pop), 0 0 0 3.5px var(--q-ink);
+}
+
+.q-person--me .q-person__name {
+  color: var(--q-ink);
+  font-weight: var(--q-w-strong);
+}
+
+/* "New person" tile, and the photo slot: a dashed circle. */
+.q-avatar--add {
+  background: transparent;
+  color: var(--q-ink-3);
+  box-shadow: none;
+  border: 1px dashed var(--q-rule-2);
+}
+
+.q-avatar--add .q-icon {
+  width: 36%;
+  height: 36%;
+  min-width: 14px;
+  min-height: 14px;
+}
+
+/* New person: photo on the left, name on a line. Also used to change your own photo. */
+.q-newperson {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--q-s3) var(--q-s4);
+  margin-top: var(--q-s5);
+}
+
+.q-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+/* Small pencil on the corner of a photo that can be changed. */
+.q-photo__edit {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--q-pop);
+  color: var(--q-ink-2);
+  box-shadow: 0 0 0 1px var(--q-rule-2);
+}
+
+.q-photo__edit .q-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.q-newperson__note {
+  grid-column: 2;
+  margin-top: -6px;
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-sheet__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--q-s2);
+  margin-top: var(--q-s5);
+}
+
+.q-sheet__rule {
+  height: 1px;
+  margin: var(--q-s5) 0 0;
+  background: var(--q-rule);
+}
+
+.q-sheet__label {
+  margin-top: var(--q-s4);
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+}
+
+.q-sheet__label + .q-people {
+  margin-top: var(--q-s2);
+}
+
+@keyframes q-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes q-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* ---- Undo toast ------------------------------------------------------------------------------
+   <div class="q-toast" role="status"><span class="q-toast__text">…</span><button class="q-toast__action">Undo</button></div> */
+
+.q-toast {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: calc(var(--q-s5) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--q-s2);
+  max-width: calc(100vw - 2 * var(--q-s4));
+  min-height: 44px;
+  padding: 0 6px 0 18px;
+  border-radius: var(--q-r3);
+  background: var(--q-ink);
+  color: var(--q-on-ink);
+  box-shadow: var(--q-shadow-toast);
+  font-size: var(--q-fs-md);
+  line-height: 1.3;
+  animation: q-toast-in 240ms var(--q-ease);
+}
+
+.q-toast--leave {
+  animation: q-toast-out 160ms ease-in forwards;
+}
+
+.q-toast__text {
+  min-width: 0;
+  padding: 10px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-toast__action {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--q-r2);
+  color: inherit;
+  font-weight: var(--q-w-strong);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+.q-toast__action:active {
+  opacity: 0.7;
+}
+
+@keyframes q-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@keyframes q-toast-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+/* ---- Phone ----------------------------------------------------------------------------------- */
+
+@media (max-width: 759.98px) {
+  .q-pop__item {
+    min-height: 44px;
+  }
+
+  .q-menu .q-pop__item {
+    min-height: 46px;
+  }
+
+  .q-prio-row__opt {
+    height: 44px;
+    min-width: 44px;
+  }
+
+  /* The sheet comes up from the bottom edge. */
+  .q-scrim {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .q-sheet {
+    width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+    overflow-y: auto;
+    padding: var(--q-s5) var(--q-s4) calc(var(--q-s5) + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--q-r4) var(--q-r4) 0 0;
+    animation-name: q-sheet-up;
+  }
+
+  .q-people {
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    margin-left: -6px;
+    margin-right: -6px;
+  }
+
+  .q-sheet__actions .q-btn {
+    min-height: 44px;
+  }
+
+  .q-toast {
+    left: var(--q-gutter);
+    right: calc(var(--q-gutter) + var(--q-tabs-w) + env(safe-area-inset-right, 0px));
+    transform: none;
+    max-width: none;
+    justify-content: space-between;
+    animation-name: q-toast-up;
+  }
+
+  .q-toast--leave {
+    animation-name: q-fade-out;
+  }
+
+  .q-toast__action {
+    min-height: 44px;
+  }
+}
+
+@keyframes q-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes q-toast-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes q-fade-out {
+  to {
+    opacity: 0;
+  }
+}

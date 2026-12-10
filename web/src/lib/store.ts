@@ -1,0 +1,391 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { Board, ListState, Person, Subject } from '../types';
+import { api, ApiError, deleteOnUnload, setActor } from './api';
+import { personFor, rememberList, setPersonFor } from './local';
+import { showToast } from './toast';
+import { t } from './i18n';
+
+type Status = 'loading' | 'ready' | 'notfound' | 'error';
+
+interface Op {
+  id: number;
+  apply: (s: ListState) => ListState;
+}
+
+let opSeq = 1;
+let tmpSeq = 1;
+
+const now = () => Date.now();
+
+function withSubjects(s: ListState, subjects: Subject[]): ListState {
+  return { ...s, subjects };
+}
+
+/** Client copy of the server's parent/board rules, so optimistic results match what the server will do. */
+export function applyPatch(s: ListState, id: string, patch: Partial<Subject>): ListState {
+  const byId = new Map(s.subjects.map((x) => [x.id, x]));
+  const subj = byId.get(id);
+  if (!subj) return s;
+  const changes = new Map<string, Partial<Subject>>();
+  const set = (sid: string, p: Partial<Subject>) => changes.set(sid, { ...(changes.get(sid) || {}), ...p });
+  const stamp = now();
+  const base: Partial<Subject> = { ...patch };
+
+  if ('parentId' in patch) {
+    let pid = patch.parentId || null;
+    if (pid) {
+      const parent = byId.get(pid);
+      if (!parent) pid = null;
+      else if (parent.parentId) pid = parent.parentId;
+      if (pid === id) pid = null;
+    }
+    base.parentId = pid;
+    if (pid) {
+      const parent = byId.get(pid)!;
+      base.board = parent.board;
+      // children of the moved subject follow it under the new parent
+      for (const c of s.subjects) if (c.parentId === id) set(c.id, { parentId: pid, board: parent.board });
+    }
+  } else if (patch.board && patch.board !== subj.board) {
+    if (subj.parentId) base.parentId = null;
+    for (const c of s.subjects) if (c.parentId === id) set(c.id, { board: patch.board, updatedAt: stamp });
+  }
+  if (['title', 'description', 'priority', 'board', 'parentId', 'discussed'].some((k) => k in patch)) base.updatedAt = stamp;
+  set(id, base);
+  return withSubjects(
+    s,
+    s.subjects.map((x) => (changes.has(x.id) ? { ...x, ...changes.get(x.id) } : x)),
+  );
+}
+
+function removeSubject(s: ListState, id: string): ListState {
+  return withSubjects(
+    s,
+    s.subjects.filter((x) => x.id !== id).map((x) => (x.parentId === id ? { ...x, parentId: null } : x)),
+  );
+}
+
+export class ListStore {
+  key: string;
+  base: ListState | null = null;
+  view: ListState | null = null;
+  status: Status = 'loading';
+  online = true;
+  me: string | null;
+  private ops: Op[] = [];
+  private subs = new Set<() => void>();
+  private es: EventSource | null = null;
+  private retry = 0;
+  private retryTimer: number | undefined;
+  private closed = false;
+  private tmpIds = new Map<string, Promise<string>>();
+  private pendingDeletes = new Map<string, number>();
+  version = 0;
+  /** Subjects already on screen once; a card seen for the first time after load comes in animated. */
+  seen = new Set<string>();
+  readyAt = 0;
+
+  constructor(key: string) {
+    this.key = key;
+    this.me = personFor(key);
+    setActor(this.me);
+  }
+
+  subscribe(f: () => void) {
+    this.subs.add(f);
+    return () => this.subs.delete(f);
+  }
+
+  private emit() {
+    this.version++;
+    this.view = this.base ? this.ops.reduce((s, op) => op.apply(s), this.base) : null;
+    this.subs.forEach((f) => f());
+  }
+
+  private setBase(s: ListState) {
+    if (this.base && s.list.rev < this.base.list.rev) return;
+    this.base = s;
+    if (this.status !== 'ready') {
+      this.readyAt = Date.now();
+      s.subjects.forEach((x) => this.seen.add(x.id));
+    }
+    this.status = 'ready';
+    // the person kept for this list may have been removed
+    if (this.me && !s.people.some((p) => p.id === this.me)) this.setMe(null);
+    rememberList(this.key, s.list.name);
+    this.emit();
+  }
+
+  async start() {
+    this.closed = false;
+    try {
+      const s = await api.getList(this.key);
+      this.setBase(s);
+      this.connect();
+    } catch (e) {
+      this.status = e instanceof ApiError && e.status === 404 ? 'notfound' : 'error';
+      this.emit();
+    }
+    document.addEventListener('visibilitychange', this.onVisible);
+    window.addEventListener('pagehide', this.flushDeletes);
+    window.addEventListener('online', this.onVisible);
+  }
+
+  stop() {
+    this.closed = true;
+    this.flushDeletes();
+    this.es?.close();
+    this.es = null;
+    clearTimeout(this.retryTimer);
+    document.removeEventListener('visibilitychange', this.onVisible);
+    window.removeEventListener('pagehide', this.flushDeletes);
+    window.removeEventListener('online', this.onVisible);
+  }
+
+  private onVisible = () => {
+    if (document.visibilityState !== 'visible' || this.closed || this.status !== 'ready') return;
+    if (!this.es || this.es.readyState === 2) {
+      clearTimeout(this.retryTimer);
+      this.connect();
+    }
+  };
+
+  private connect() {
+    if (this.closed || typeof EventSource === 'undefined') return;
+    this.es?.close();
+    const es = new EventSource(api.eventsUrl(this.key));
+    this.es = es;
+    es.addEventListener('state', (ev) => {
+      try {
+        this.setBase(JSON.parse((ev as MessageEvent).data));
+        this.retry = 0;
+        if (!this.online) {
+          this.online = true;
+          this.emit();
+        }
+      } catch {
+        /* malformed event */
+      }
+    });
+    es.onerror = () => {
+      if (this.es !== es) return;
+      if (this.online) {
+        this.online = false;
+        this.emit();
+      }
+      if (es.readyState === 2) {
+        const delay = Math.min(30000, 1000 * 2 ** this.retry++);
+        clearTimeout(this.retryTimer);
+        this.retryTimer = window.setTimeout(() => this.connect(), delay);
+      }
+    };
+  }
+
+  setMe(id: string | null) {
+    this.me = id;
+    setPersonFor(this.key, id);
+    setActor(id);
+    this.emit();
+  }
+
+  person(id: string | null | undefined): Person | undefined {
+    return id ? this.view?.people.find((p) => p.id === id) : undefined;
+  }
+
+  subject(id: string): Subject | undefined {
+    return this.view?.subjects.find((s) => s.id === id);
+  }
+
+  /** Apply now, send, then fold the result into the base state (or roll back on failure). */
+  private mutate<R>(
+    apply: (s: ListState) => ListState,
+    run: () => Promise<R>,
+    commit?: (s: ListState, r: R) => ListState,
+  ): Promise<R | undefined> {
+    const op: Op = { id: opSeq++, apply };
+    this.ops.push(op);
+    this.emit();
+    return run().then(
+      (r) => {
+        if (this.base) this.base = commit ? commit(this.base, r) : apply(this.base);
+        this.ops = this.ops.filter((o) => o !== op);
+        this.emit();
+        return r;
+      },
+      (err) => {
+        this.ops = this.ops.filter((o) => o !== op);
+        this.emit();
+        showToast({ text: t('toast.saveFailed') });
+        console.warn(err);
+        return undefined;
+      },
+    );
+  }
+
+  /** True once for a card that should come in animated. */
+  isNew(id: string): boolean {
+    if (this.seen.has(id)) return false;
+    this.seen.add(id);
+    return Date.now() - this.readyAt > 600;
+  }
+
+  private realId(id: string): Promise<string> {
+    return this.tmpIds.get(id) || Promise.resolve(id);
+  }
+
+  addSubject(fields: {
+    title: string;
+    description?: string;
+    board: Board;
+    priority?: number;
+    parentId?: string | null;
+  }) {
+    const tmp = 'tmp_' + tmpSeq++;
+    const stamp = now();
+    const draft: Subject = {
+      id: tmp,
+      title: fields.title,
+      description: fields.description || '',
+      board: fields.board,
+      priority: fields.priority || 0,
+      parentId: null,
+      authorId: this.me,
+      updatedBy: this.me,
+      discussed: false,
+      mentions: [],
+      lang: '',
+      tr: null,
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    const apply = (s: ListState) => {
+      let next = withSubjects(s, [...s.subjects, draft]);
+      if (fields.parentId) next = applyPatch(next, tmp, { parentId: fields.parentId });
+      return next;
+    };
+    let resolveId!: (v: string) => void;
+    this.tmpIds.set(tmp, new Promise((r) => (resolveId = r)));
+    return this.mutate(
+      apply,
+      async () => {
+        const parentId = fields.parentId ? await this.realId(fields.parentId) : undefined;
+        const body: any = { title: fields.title, board: fields.board };
+        if (fields.description) body.description = fields.description;
+        if (fields.priority) body.priority = fields.priority;
+        if (parentId) body.parentId = parentId;
+        return api.addSubject(this.key, body);
+      },
+      (s, r) => {
+        resolveId(r.subject.id);
+        this.seen.add(r.subject.id);
+        if (s.subjects.some((x) => x.id === r.subject.id)) return s;
+        return withSubjects(s, [...s.subjects, r.subject]);
+      },
+    ).then((r) => {
+      if (!r) resolveId(tmp);
+      return r;
+    });
+  }
+
+  patchSubject(id: string, patch: Partial<Subject>) {
+    return this.mutate(
+      (s) => applyPatch(s, id, { ...patch, updatedBy: this.me }),
+      async () => {
+        const real = await this.realId(id);
+        const body: any = { ...patch };
+        if (body.parentId) body.parentId = await this.realId(body.parentId);
+        return api.updateSubject(this.key, real, body);
+      },
+      (s, r) => (r?.subject ? applyPatch(s, id, patch) : s),
+    );
+  }
+
+  /** Hidden at once; really deleted when the undo window closes (or the page goes away). */
+  deleteSubject(id: string, onUndo?: () => void) {
+    const op: Op = { id: opSeq++, apply: (s) => removeSubject(s, id) };
+    this.ops.push(op);
+    this.emit();
+    const finish = () => {
+      if (!this.pendingDeletes.has(id)) return;
+      this.pendingDeletes.delete(id);
+      this.realId(id)
+        .then((real) => api.deleteSubject(this.key, real))
+        .then(
+          () => {
+            if (this.base) this.base = removeSubject(this.base, id);
+            this.ops = this.ops.filter((o) => o !== op);
+            this.emit();
+          },
+          (e) => {
+            this.ops = this.ops.filter((o) => o !== op);
+            this.emit();
+            if (!(e instanceof ApiError && e.status === 404)) showToast({ text: t('toast.saveFailed') });
+          },
+        );
+    };
+    const toastId = showToast(
+      {
+        text: t('toast.deleted'),
+        action: t('toast.undo'),
+        onAction: () => {
+          this.pendingDeletes.delete(id);
+          this.seen.delete(id);
+          this.ops = this.ops.filter((o) => o !== op);
+          this.emit();
+          onUndo?.();
+        },
+        onExpire: finish,
+      },
+      6000,
+    );
+    this.pendingDeletes.set(id, toastId);
+  }
+
+  private flushDeletes = () => {
+    for (const id of this.pendingDeletes.keys()) {
+      if (!id.startsWith('tmp_')) deleteOnUnload(this.key, id);
+    }
+    this.pendingDeletes.clear();
+  };
+
+  async addPerson(name: string, avatar: string | null) {
+    const r = await api.addPerson(this.key, name, avatar);
+    if (this.base && !this.base.people.some((p) => p.id === r.person.id))
+      this.base = { ...this.base, people: [...this.base.people, r.person] };
+    this.emit();
+    return r.person;
+  }
+
+  async updatePerson(id: string, patch: { name?: string; avatar?: string | null }) {
+    const r = await api.updatePerson(this.key, id, patch);
+    if (this.base) this.base = { ...this.base, people: this.base.people.map((p) => (p.id === id ? r.person : p)) };
+    this.emit();
+    return r.person;
+  }
+
+  renameList(name: string) {
+    return this.mutate(
+      (s) => ({ ...s, list: { ...s.list, name, nameTr: null } }),
+      () => api.renameList(this.key, name),
+      (s, r) => (r && r.list ? r : s),
+    );
+  }
+
+  async upload(blob: Blob): Promise<string> {
+    const r = await api.upload(this.key, blob);
+    return r.url;
+  }
+}
+
+/** Re-render whenever the store changes. */
+export function useStore(store: ListStore | null): number {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (!store) return;
+    const off = store.subscribe(() => setV(store.version));
+    return () => {
+      off();
+    };
+  }, [store]);
+  return v;
+}

@@ -1,0 +1,24 @@
+# One container, no public ports: the ingress proxies the site's hostname to
+# app:8080 over the shared `edge` network. Lists and pictures live in ./data.
+# deploy.sh puts the server and the built client in ./src and builds the image from it.
+name: ${APP_STACK:-pengtou}
+services:
+  app:
+    build:
+      context: ./src
+      dockerfile: deploy/Dockerfile.run
+    image: ${APP_IMAGE:-pengtou:local}
+    container_name: ${APP_STACK:-pengtou}
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env}
+      APP_TRANSLATE: ${APP_TRANSLATE:-google-free}
+      APP_TRANSLATE_KEY: ${APP_TRANSLATE_KEY:-}
+    volumes:
+      - ./data:/data
+    networks: [edge]
+    mem_limit: 192m
+
+networks:
+  edge:
+    external: true
