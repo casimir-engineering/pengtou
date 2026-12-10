@@ -45,7 +45,7 @@ Unknown key → 404 page / `{"error":"not_found"}`.
 ```jsonc
 // GET /api/q/{key}
 {
-  "list": { "key": "…", "name": "Conversation with Kim", "nameTr": "和小金聊聊" | null, "lang": "en",
+  "list": { "key": "…", "name": "Kim and Kelly", "nameTr": "小金和小凯" | null, "lang": "en",
             // board labels: name null = the default label, localized by the client; nameTr like the list name.
             // PATCH /api/q/{key} {"boards": {"next": {"name": "Saturday"}}} renames (1–40 chars; null/"" resets).
             // Lists saved before this field load with both names null.

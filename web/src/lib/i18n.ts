@@ -5,7 +5,7 @@ import { getItem, setItem } from './local';
 const en = {
   'home.title': 'Keep a list of what to talk about next time you meet.',
   'home.lead': 'Note things as they come to mind, then pick the ones for next time.',
-  'home.namePlaceholder': 'Name of the list, e.g. Conversation with Kim',
+  'home.namePlaceholder': 'Name of the list, e.g. Kim and Kelly',
   'home.nameLabel': 'Name of the list',
   'home.create': 'Make the list',
   'home.createFailed': 'Couldn’t make the list. Check your connection and try again.',
@@ -109,7 +109,7 @@ type Key = keyof typeof en;
 const zh: Record<Key, string> = {
   'home.title': '下次见面想聊什么，一起记在这里',
   'home.lead': '想到什么先记下来，见面前再挑出这次要聊的。',
-  'home.namePlaceholder': '清单名称，比如“和小金聊聊”',
+  'home.namePlaceholder': '清单名称，比如“小金和小凯”',
   'home.nameLabel': '清单名称',
   'home.create': '创建清单',
   'home.createFailed': '没能创建清单，请检查网络后再试。',

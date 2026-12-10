@@ -168,7 +168,7 @@ curl -s -X PATCH ${api}/people/$ME -H 'Content-Type: application/json' -d '{"nam
 Rename the list, or a board (\`null\` or \`""\` gives a board its default name back; only the label changes):
 
 \`\`\`sh
-curl -s -X PATCH ${api} -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"name": "Conversation with Kim"}'
+curl -s -X PATCH ${api} -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"name": "Kim and Kelly"}'
 curl -s -X PATCH ${api} -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"boards": {"next": {"name": "Saturday"}}}'
 \`\`\`
 
@@ -222,7 +222,7 @@ in English and Chinese. Each list lives at its own address; whoever has the addr
 Start a new list:
 
 \`\`\`sh
-curl -s -X POST ${origin}/api/lists -H 'Content-Type: application/json' -d '{"name": "Conversation with Kim"}'
+curl -s -X POST ${origin}/api/lists -H 'Content-Type: application/json' -d '{"name": "Kim and Kelly"}'
 \`\`\`
 
 The answer gives the list's address (\`url\`) and its guide for agents (\`agentGuide\`); read the guide next.
