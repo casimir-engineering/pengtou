@@ -73,7 +73,6 @@ export function Home() {
           {t('home.create')}
         </button>
       </form>
-      <p class="q-home__note">{t('home.note')}</p>
       {error && <p class="q-home__error">{error}</p>}
       {recent.length > 0 && (
         <section class="q-lists">

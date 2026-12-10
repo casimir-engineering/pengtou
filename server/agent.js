@@ -1,7 +1,7 @@
 // What agents read: the Markdown guide for one list, and the OpenAPI document.
 
 import { brand } from './brand.js';
-import { ordered } from './store.js';
+import { ordered, boardName } from './store.js';
 
 const PRIORITY = ['', '★ ', '★★ ', '★★★ ', '! '];
 const PRIORITY_WORD = ['', ', priority 1', ', priority 2', ', priority 3', ', urgent'];
@@ -19,20 +19,19 @@ function subjectLine(l, s, indent) {
   const who = l.people.find((p) => p.id === s.authorId);
   const tr = s.tr && s.tr.title && s.tr.title !== s.title ? ` (${s.tr.title})` : '';
   let line = `${indent}- ${PRIORITY[s.priority]}**${s.title}**${tr} — \`${s.id}\`${PRIORITY_WORD[s.priority]}` +
-    `${who ? `, proposed by ${who.name}` : ''}${s.discussed ? ', discussed' : ''}`;
+    `${who ? `, proposed by ${who.name}` : ''}${s.discussed ? ', archived' : ''}`;
   if (s.description.trim()) line += `\n${indent}  ${oneLine(s.description, 160)}`;
   return line;
 }
 
-function boardSection(l, board, title) {
-  const groups = ordered(l.subjects, board);
-  if (!groups.length) return `### ${title}\n\nNothing yet.\n`;
-  const lines = [];
-  for (const { s, children } of groups) {
-    lines.push(subjectLine(l, s, ''));
-    for (const c of children) lines.push(subjectLine(l, c, '  '));
-  }
-  return `### ${title}\n\n${lines.join('\n')}\n`;
+function boardSection(l, board) {
+  const title = `${boardName(l, board)} (\`${board}\`)`;
+  const lines = (groups) => groups.flatMap(({ s, children }) => [subjectLine(l, s, ''), ...children.map((c) => subjectLine(l, c, '  '))]);
+  const open = ordered(l.subjects, board);
+  const archived = ordered(l.subjects, board, true);
+  let out = `### ${title}\n\n${open.length ? lines(open).join('\n') : 'Nothing yet.'}\n`;
+  if (archived.length) out += `\nArchived from this board:\n\n${lines(archived).join('\n')}\n`;
+  return out;
 }
 
 export function agentGuide(l, origin) {
@@ -48,14 +47,16 @@ export function agentGuide(l, origin) {
 
   return `# ${l.list.name}${nameTr}
 
-This is a shared list of subjects to talk about in a team's meetings, made with ${brand.name}.
-People open it in a browser at ${page}. It has two boards:
+This is a shared list of things a few people want to talk about together, made with ${brand.name}.
+People open it in a browser at ${page}. It has two boards (their names can be changed; their ids,
+\`backlog\` and \`next\`, never change):
 
-- **Backlog**: subjects someone wants to bring up at some point.
-- **Next meeting**: what the team plans to talk about at the next meeting.
+- **${boardName(l, 'backlog')}** (\`backlog\`): subjects someone wants to bring up some day.
+- **${boardName(l, 'next')}** (\`next\`): what they want to talk about next time they meet.
 
 You can do everything a person can: add subjects, edit them, move them between the boards, set their
-priority, put one under another as a sub-subject, tick them once discussed, add pictures, and delete them.
+priority, put one under another as a sub-subject, archive them once talked about (or set aside), add
+pictures, and delete them.
 People write in English or Chinese; every subject is translated into the other language automatically, so
 write in whichever language your human uses.
 
@@ -81,11 +82,11 @@ ME=p_xxxxxx   # your person id
 
 ## 2. The boards now
 
-Default order: priority first, then most recently changed; discussed subjects last. Sub-subjects are
-indented under their parent. Priority: ★ to ★★★, and ! for urgent.
+Default order: priority first, then most recently changed. Sub-subjects are indented under their parent.
+Priority: ★ to ★★★, and ! for urgent. Archived subjects are listed after each board.
 
-${boardSection(l, 'next', 'Next meeting')}
-${boardSection(l, 'backlog', 'Backlog')}
+${boardSection(l, 'next')}
+${boardSection(l, 'backlog')}
 This is a snapshot. For the current state, including full descriptions and translations (\`tr\`), read:
 
 \`\`\`sh
@@ -115,10 +116,10 @@ Edit a subject (send only what changes: \`title\`, \`description\`, \`board\`, \
 
 \`\`\`sh
 curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" \\
-  -d '{"description": "## Results\\n- 2.4 GHz: -3 dB\\n- 5 GHz: -4 dB"}'
+  -d '{"description": "## Ideas\\n- the lake\\n- the old town"}'
 \`\`\`
 
-Move it to the next meeting, or back to the backlog (its sub-subjects follow it):
+Move it to the next time you meet (\`next\`), or back to the \`backlog\` (its sub-subjects follow it):
 
 \`\`\`sh
 curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"board": "next"}'
@@ -138,7 +139,8 @@ curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-P
 curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"parentId": null}'
 \`\`\`
 
-Tick it as discussed (or \`false\` to untick):
+Archive it once it has been talked about, or to set it aside (\`false\` brings it back to its board).
+The field is called \`discussed\`; it means archived. Its sub-subjects go with it:
 
 \`\`\`sh
 curl -s -X PATCH ${api}/subjects/$ID -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"discussed": true}'
@@ -163,10 +165,11 @@ Change your name or picture (\`"avatar": null\` removes the picture):
 curl -s -X PATCH ${api}/people/$ME -H 'Content-Type: application/json' -d '{"name": "New name", "avatar": "/api/q/${key}/files/f_…"}'
 \`\`\`
 
-Rename the list:
+Rename the list, or a board (\`null\` or \`""\` gives a board its default name back; only the label changes):
 
 \`\`\`sh
-curl -s -X PATCH ${api} -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"name": "Hardware weekly"}'
+curl -s -X PATCH ${api} -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"name": "Conversation with Kim"}'
+curl -s -X PATCH ${api} -H 'Content-Type: application/json' -H "X-Person: $ME" -d '{"boards": {"next": {"name": "Saturday"}}}'
 \`\`\`
 
 Follow changes live (Server-Sent Events; each \`state\` event carries the whole list):
@@ -186,9 +189,10 @@ Full reference: ${origin}/openapi.json
 - **Sub-subjects** are one level deep and live on their parent's board. Putting a subject under a
   sub-subject puts it under that sub-subject's parent.
 - **Descriptions** are Markdown: headings, lists, \`- [ ]\` checkboxes, quotes, \`code\`, links, pictures.
-- **Translations** appear in \`tr\` (and \`nameTr\` for the list name) a few seconds after a change. Never
-  write them yourself; edit only the original text.
-- **Discussed** subjects stay on their board, greyed at the bottom, until someone deletes them.
+- **Translations** appear in \`tr\` (and \`nameTr\` for the list and board names) a few seconds after a
+  change. Never write them yourself; edit only the original text.
+- **Archived** subjects (\`discussed: true\`: done, or set aside) leave their board and wait in its
+  archive, where people can bring them back or delete them.
 
 ## MCP
 
@@ -212,13 +216,13 @@ Tools: \`get_list\`, \`add_person\`, \`add_subject\`, \`update_subject\`, \`move
 export function homeGuide(origin) {
   return `# ${brand.name}
 
-A shared list of subjects to talk about in a team's meetings, with a Backlog and a Next meeting board,
+A shared list of things to talk about with friends or family, with a Backlog and a Next meeting board,
 in English and Chinese. Each list lives at its own address; whoever has the address can use it.
 
 Start a new list:
 
 \`\`\`sh
-curl -s -X POST ${origin}/api/lists -H 'Content-Type: application/json' -d '{"name": "Hardware weekly"}'
+curl -s -X POST ${origin}/api/lists -H 'Content-Type: application/json' -d '{"name": "Conversation with Kim"}'
 \`\`\`
 
 The answer gives the list's address (\`url\`) and its guide for agents (\`agentGuide\`); read the guide next.
@@ -242,7 +246,7 @@ export function openapi(origin) {
     info: {
       title: brand.name,
       version: '1.0.0',
-      description: 'Shared lists of meeting subjects with two boards (backlog, next). A list\'s address is its only key: whoever has it can read and change everything. Per-list guide for agents: /q/{key}/agent.md. MCP: /q/{key}/mcp.',
+      description: 'Shared lists of things to talk about, with two boards (backlog, next; their labels can be renamed, the ids stay). A list\'s address is its only key: whoever has it can read and change everything. Per-list guide for agents: /q/{key}/agent.md. MCP: /q/{key}/mcp.',
     },
     servers: [{ url: origin }],
     paths: {
@@ -260,8 +264,18 @@ export function openapi(origin) {
         parameters: [keyP],
         get: { summary: 'Whole list', operationId: 'getList', responses: { 200: { description: 'State', content: json(ref('State')) }, 404: err } },
         patch: {
-          summary: 'Rename the list', operationId: 'renameList', parameters: [personH],
-          requestBody: body({ type: 'object', required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 80 } } }),
+          summary: 'Rename the list or its boards', operationId: 'renameList', parameters: [personH],
+          description: 'Send name, boards, or both. A board name of null or "" goes back to the default label; ids and behaviour never change.',
+          requestBody: body({
+            type: 'object',
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 80 },
+              boards: {
+                type: 'object',
+                properties: Object.fromEntries(['backlog', 'next'].map((b) => [b, { type: 'object', required: ['name'], properties: { name: { type: ['string', 'null'], maxLength: 40 } } }])),
+              },
+            },
+          }),
           responses: { 200: { description: 'State', content: json(ref('State')) }, 400: err, 404: err },
         },
       },
@@ -325,7 +339,7 @@ export function openapi(origin) {
               board: { type: 'string', enum: ['backlog', 'next'] },
               priority: { type: 'integer', minimum: 0, maximum: 4 },
               parentId: { type: ['string', 'null'] },
-              discussed: { type: 'boolean' },
+              discussed: { type: 'boolean', description: 'Archived (done or set aside). Archiving a subject takes its sub-subjects with it.' },
               by: { type: 'string' },
             },
           }),
@@ -354,6 +368,11 @@ export function openapi(origin) {
           properties: {
             key: { type: 'string' }, name: { type: 'string' }, nameTr: { type: ['string', 'null'] },
             lang: { type: 'string', enum: ['en', 'zh', ''] }, createdAt: { type: 'integer' }, updatedAt: { type: 'integer' }, rev: { type: 'integer' },
+            boards: {
+              type: 'object',
+              description: 'Labels of the two boards. name null = the default label (Backlog / Next meeting, shown in the reader\'s language).',
+              properties: Object.fromEntries(['backlog', 'next'].map((b) => [b, { type: 'object', properties: { name: { type: ['string', 'null'] }, nameTr: { type: ['string', 'null'] }, lang: { type: 'string', enum: ['en', 'zh', ''] } } }])),
+            },
           },
         },
         Person: {
@@ -367,7 +386,7 @@ export function openapi(origin) {
             board: { type: 'string', enum: ['backlog', 'next'] },
             priority: { type: 'integer', minimum: 0, maximum: 4, description: '0 none, 1-3 stars, 4 urgent' },
             parentId: { type: ['string', 'null'] }, authorId: { type: 'string' }, updatedBy: { type: ['string', 'null'] },
-            discussed: { type: 'boolean' }, mentions: { type: 'array', items: { type: 'string' } },
+            discussed: { type: 'boolean', description: 'Archived (done or set aside)' }, mentions: { type: 'array', items: { type: 'string' } },
             lang: { type: 'string', enum: ['en', 'zh', ''] },
             tr: { type: ['object', 'null'], properties: { title: { type: 'string' }, description: { type: 'string' } } },
             createdAt: { type: 'integer' }, updatedAt: { type: 'integer' },

@@ -4,7 +4,7 @@ import { resolve, join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { brand } from './brand.js';
-import { Store } from './store.js';
+import { Store, boardName } from './store.js';
 import { translatorFromEnv } from './translate.js';
 import { agentGuide, homeGuide, openapi } from './agent.js';
 import { handleMcp } from './mcp.js';
@@ -112,10 +112,15 @@ function listPage(req, l) {
   const key = l.list.key;
   const next = l.subjects.filter((s) => s.board === 'next' && !s.discussed && !s.parentId).length;
   const zh = l.list.lang === 'zh';
+  const nb = l.list.boards?.next;
+  const nextZh = nb?.name ? (nb.lang === 'zh' ? nb.name : nb.nameTr || nb.name) : '下次聊';
+  const nextEn = nb?.name ? (nb.lang === 'zh' && nb.nameTr ? nb.nameTr : nb.name) : 'next time';
   const description = zh
-    ? (next ? `下次会议有 ${next} 个议题` : '下次会议还没有议题')
-    : (next ? `${next} subject${next === 1 ? '' : 's'} for the next meeting` : 'No subjects for the next meeting yet');
-  const block = `<p>${escapeHtml(l.list.name)}: subjects for the team's meetings, with a Backlog and a Next meeting board.</p>` +
+    ? (next ? `“${nextZh}”有 ${next} 个话题` : `“${nextZh}”还没有话题`)
+    : nb?.name
+      ? (next ? `${next} subject${next === 1 ? '' : 's'} in ${nextEn}` : `Nothing in ${nextEn} yet`)
+      : (next ? `${next} thing${next === 1 ? '' : 's'} to talk about next time` : 'Nothing to talk about next time yet');
+  const block = `<p>${escapeHtml(l.list.name)}: things to talk about, with a ${escapeHtml(boardName(l, 'backlog'))} and a ${escapeHtml(boardName(l, 'next'))} board.</p>` +
     `<p>AI agents: read ${escapeHtml(`${o}/q/${key}/agent.md`)}</p>`;
   return page({
     title: `${l.list.name} · ${brand.name}`, description, block, alternate: `/q/${key}/agent.md`, url: `${o}/q/${key}`,
@@ -124,9 +129,9 @@ function listPage(req, l) {
 
 function homePage(req) {
   const o = origin(req);
-  const block = `<p>${escapeHtml(brand.name)}: a shared list of subjects for your team's meetings.</p>` +
+  const block = `<p>${escapeHtml(brand.name)}: a shared list of things to talk about next time you meet.</p>` +
     `<p>AI agents: to start a list, POST {"name": "…"} to ${escapeHtml(`${o}/api/lists`)}. API: ${escapeHtml(`${o}/openapi.json`)}</p>`;
-  return page({ title: brand.name, description: 'Plan what to talk about at your next meeting, together, in English and Chinese.', block, url: `${o}/` });
+  return page({ title: brand.name, description: 'Keep a list of what to talk about next time you meet, together, in English and Chinese.', block, url: `${o}/` });
 }
 
 function notFoundPage() {
@@ -277,7 +282,7 @@ async function route(req, res) {
       if (m === 'GET' || m === 'HEAD') return sendJson(res, 200, store.get(key));
       if (m === 'PATCH') {
         const body = await readJson(req, 16 << 10);
-        return sendJson(res, 200, await store.renameList(key, body.name));
+        return sendJson(res, 200, await store.patchList(key, body));
       }
     } else if (rest === '/events' && m === 'GET') {
       return events(req, res, key);

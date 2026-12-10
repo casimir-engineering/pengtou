@@ -1,16 +1,17 @@
 # 碰头 Pengtou
 
-A shared list of subjects to talk about at your team's next meeting. *Pèngtóu* (碰头) means "to put heads
-together"; a 碰头会 is a quick catch-up.
+A shared list of things to talk about the next time you meet: with a friend, a partner, a group.
+*Pèngtóu* (碰头) means "to put heads together"; a 碰头会 is a quick catch-up.
 
 Live at **https://pengtou.meerkat.orgabots.com**
 
 ## Using it
 
-1. Open the site, name a list, and you get its address (`/q/…`). Send that address to your team: anyone who
+1. Open the site, name a list, and you get its address (`/q/…`). Send that address to your group: anyone who
    has it can read and change the list. There are no accounts.
 2. The first time you open a list, say who you are: pick your name or add yourself, with a photo if you like.
 3. Two boards: **Backlog** on the left, **Next meeting** on the right. Type a subject into either one.
+   Click a board's title to rename it; what it does stays the same.
    On a phone the boards are two tabs on the right edge of the screen; swipe or tap to switch.
 4. Each subject is a card showing its title, who proposed it and the start of its description. Click the
    description to read it all; the pencil edits it.
@@ -18,7 +19,9 @@ Live at **https://pengtou.meerkat.orgabots.com**
    then by most recently changed.
 6. Send a subject to the next meeting with its arrow button, or drag it there. Drop a card on another card to
    make it a sub-subject, or type `/subtalk` when adding one.
-7. Tick a subject once it has been discussed; it moves to the bottom of its board.
+7. On the next-meeting board the arrow is a check: press it once you've talked about a subject and it
+   goes to the archive. Any subject can also be archived from its card. The archive sits folded at the
+   bottom of each board, and subjects can be brought back from it.
 
 Also:
 
@@ -26,6 +29,8 @@ Also:
 - Descriptions are Markdown, but you never see the code: type `## `, `- `, `- [ ] `, `**bold**` and it turns
   into the heading, list, checkbox or bold text as you go. Put the caret back in it to see the Markdown again.
 - Paste or drop pictures into a description.
+- A theme that follows the sun where you are: white by day, a sunset through orange, purple and deep blue,
+  dark at night. Or pick always light / always dark.
 - English and 简体中文: the page follows your browser's language, and subjects written in the other language
   are shown translated, with the original one click away.
 - Open pages update live.

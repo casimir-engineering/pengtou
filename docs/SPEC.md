@@ -1,6 +1,7 @@
 # Pengtou (碰头) — specification
 
-A shared list of conversation subjects for a team's meetings. Two boards: **Backlog** and **Next meeting**.
+A shared list of things friends or family want to talk about next time they meet. Two boards: **Backlog** and
+**Next meeting** (their labels can be renamed; the ids `backlog` / `next` and their behaviour stay).
 Bilingual English / Simplified Chinese (mainland), with automatic translation. No accounts: whoever has a
 list's address can do everything on it, people and AI agents alike.
 
@@ -44,7 +45,12 @@ Unknown key → 404 page / `{"error":"not_found"}`.
 ```jsonc
 // GET /api/q/{key}
 {
-  "list": { "key": "…", "name": "Hardware weekly", "nameTr": "硬件周会" | null, "lang": "en",
+  "list": { "key": "…", "name": "Conversation with Kim", "nameTr": "和小金聊聊" | null, "lang": "en",
+            // board labels: name null = the default label, localized by the client; nameTr like the list name.
+            // PATCH /api/q/{key} {"boards": {"next": {"name": "Saturday"}}} renames (1–40 chars; null/"" resets).
+            // Lists saved before this field load with both names null.
+            "boards": { "backlog": { "name": null, "nameTr": null, "lang": "" },
+                        "next": { "name": "Saturday", "nameTr": "周六", "lang": "en" } },
             "createdAt": 1765300000000, "updatedAt": 1765300000000, "rev": 42 },
   "people": [ { "id": "p_ab12cd", "name": "Alex", "avatar": "/api/q/{key}/files/f_x1.webp" | null,
                 "color": "#7a5cff", "createdAt": 0 } ],
@@ -57,7 +63,7 @@ Unknown key → 404 page / `{"error":"not_found"}`.
       "parentId": null,           // id of the parent subject for a sub-subject
       "authorId": "p_ab12cd",     // who proposed it
       "updatedBy": "p_ab12cd",
-      "discussed": false,         // ticked once talked about; shown greyed at the bottom of its board
+      "discussed": false,         // archived (talked about, or set aside): off the board, in its archive
       "mentions": ["p_zz91aa"],   // people @-mentioned in title or description (server computes)
       "lang": "en" | "zh" | "",   // language it was written in (server detects: any Han char → zh)
       "tr": { "title": "…", "description": "…" } | null,  // the other language; null until translated
@@ -126,7 +132,7 @@ with `POST …/people` if missing, ask your human which name to use if unsure); 
 order (titles, priority, proposer, ids, sub-subjects indented); each API call as a ready-to-run `curl` with this
 list's URL; conventions (priority scale, `@Name` mentions, sub-subjects via `parentId`/`parentTitle`, pictures);
 the MCP endpoint. MCP tools: `get_list`, `add_person`, `add_subject`, `update_subject`, `move_subject`
-(to backlog / next meeting), `set_priority`, `make_subtalk`, `mark_discussed`, `delete_subject`,
+(to backlog / next), `set_priority`, `make_subtalk`, `mark_discussed` (archives), `delete_subject`,
 `upload_picture` (base64).
 
 ## Client behaviour
@@ -142,9 +148,17 @@ the MCP endpoint. MCP tools: `get_list`, `add_person`, `add_subject`, `update_su
 - **Subject card.** Short: priority mark, title, proposer's avatar + name, first ~2 lines of the description
   (rendered, not raw Markdown), sub-subject count. Click the description (anywhere) or the "more" button to
   expand in place to the full rendered description; a pencil button edits. Priority control on the card:
-  none / ★ / ★★ / ★★★ / red **!**. Arrow button sends to the other board (→ on Backlog cards: tooltip on hover
-  and on long-press "Add to next meeting subjects"; ← on Next meeting cards: "Back to backlog").
-  Tick = discussed. Delete lives in the card's overflow, with undo toast rather than a confirm dialog.
+  none / ★ / ★★ / ★★★ / red **!**. Primary button: → on Backlog cards ("Add to <next board>"), ✓ on Next
+  meeting cards ("Talked about: archive it"). Every card also has an Archive button (shown on hover/focus on
+  desktop). "Back to <backlog board>", "Make it a subject of its own" and Delete live in the overflow menu;
+  delete and archive both give an undo toast rather than a confirm dialog.
+- **Archive.** Archived subjects (`discussed: true`) leave the board. Each board ends with a collapsed
+  "Archive · n" entry (open/closed remembered per list) listing its archived subjects, quiet, each with
+  Restore (back to its board) and delete in its overflow. An archived parent takes its sub-subjects along;
+  a sub-subject archived alone shows there as its own entry and goes back under its parent when restored.
+- **Board names.** Click a board's title to rename it in place (Enter saves, Escape cancels, empty = default
+  name). The label shows everywhere the board is named (titles, phone tabs, tooltips, menus, agent guide),
+  translated like the list name.
 - **Sub-subjects.** Shown nested under the parent (indented, lighter). Made by dropping a card on another card,
   or in the composer by typing `/subtalk` (autocomplete after `/`), which then asks which subject it goes
   under (autocomplete on titles). Drag a child out onto a board to detach.
@@ -166,7 +180,8 @@ the MCP endpoint. MCP tools: `get_list`, `add_person`, `add_subject`, `update_su
 
 ## UI text
 
-Every string is written for its reader — a team member in a meeting, or their colleague reading in Chinese —
+This is for friends and family, not a work tool. Every string is written for its reader — someone in the
+group planning what to talk about, or a friend reading in Chinese —
 and answers what they are wondering at that spot (what is this, what can I do, what happens next). Never
 describe the mechanism (keys, storage, sync). If nothing needs saying, say nothing. Chinese is natural
 mainland Simplified Chinese, not word-for-word.

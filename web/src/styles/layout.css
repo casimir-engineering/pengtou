@@ -249,6 +249,90 @@
   margin-top: var(--q-s4);
 }
 
+/* The board's name is a button: click to rename it in place (like the list name). */
+.q-board__title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--q-s2);
+  min-width: 0;
+  margin: -2px -8px;
+  padding: 2px 8px;
+  border-radius: var(--q-r2);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+
+@media (hover: hover) {
+  .q-board__title-btn:hover {
+    background: var(--q-hover);
+  }
+
+}
+
+.q-board__title-input {
+  min-width: 0;
+  width: min(100%, 16em);
+  border-bottom: 1px solid var(--q-ink);
+  font-size: var(--q-fs-xl);
+  font-weight: var(--q-w-strong);
+  line-height: var(--q-lh-tight);
+  letter-spacing: var(--q-track);
+}
+
+/* Archive: one quiet line at the foot of the board; opens to the subjects set aside. */
+.q-archive {
+  margin-top: var(--q-s5);
+}
+
+.q-archive__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--q-s2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--q-s2);
+  border-radius: var(--q-r2);
+  color: var(--q-ink-3);
+  font-size: var(--q-fs-sm);
+  text-align: left;
+}
+
+.q-archive__toggle::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: var(--q-s1);
+  background: var(--q-rule);
+}
+
+.q-archive__toggle > .q-icon {
+  width: 15px;
+  height: 15px;
+  transition: transform var(--q-t1);
+}
+
+.q-archive__toggle[aria-expanded="true"] > .q-icon:last-of-type {
+  transform: rotate(180deg);
+}
+
+.q-archive__count {
+  color: var(--q-ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .q-archive__toggle:hover {
+    color: var(--q-ink);
+  }
+}
+
+.q-archive > .q-board__list {
+  margin-top: var(--q-s2);
+}
+
 /* Between open subjects and the ones already talked about. */
 .q-board__divider {
   display: flex;
@@ -511,14 +595,18 @@
     animation: q-board-from-left var(--q-t2) var(--q-ease);
   }
 
-  /* The tabs name the board; no second title. */
-  .q-board__head {
+  /* The tabs name the board; no second title, except while renaming it (tap the open tab). */
+  .q-board__head:not(.q-board__head--renaming) {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
     padding: 0;
+  }
+
+  .q-board__head--renaming {
+    padding: var(--q-s3) var(--q-s2) var(--q-s2);
   }
 
   .q-board--drop {

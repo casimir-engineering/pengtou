@@ -31,6 +31,8 @@ export interface ListMeta {
   name: string;
   nameTr: string | null;
   lang: string;
+  /** Board labels; name null = the default label in the reader's language. Missing on old servers. */
+  boards?: Record<Board, { name: string | null; nameTr: string | null; lang: string }>;
   createdAt: number;
   updatedAt: number;
   rev: number;

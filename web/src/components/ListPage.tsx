@@ -8,7 +8,7 @@ import { play } from '../sound';
 import { getItem, setItem } from '../lib/local';
 import { linkClick } from '../lib/router';
 import { boardTree } from '../lib/order';
-import { ListCtx, type ListCtxValue } from './context';
+import { ListCtx, boardLabel, type ListCtxValue } from './context';
 import { Board } from './Board';
 import { Header, listTitle } from './Header';
 import { WhoSheet } from './WhoSheet';
@@ -29,6 +29,7 @@ export function ListPage({ listKey }: { listKey: string }) {
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [settleId, setSettleId] = useState<string | null>(null);
   const [bumped, setBumped] = useState<BoardId | null>(null);
+  const [renamingBoard, setRenamingBoard] = useState<BoardId | null>(null);
   const waiters = useRef<((id: string | null) => void)[]>([]);
   const askedFirst = useRef(false);
 
@@ -170,6 +171,11 @@ export function ListPage({ listKey }: { listKey: string }) {
     dropTarget,
     settleId,
     bump: setBumped,
+    boardName: (b) => boardLabel(store.view!.list, b, lang, t(b === 'next' ? 'board.next' : 'board.backlog')),
+    boardVars: {
+      backlog: boardLabel(store.view.list, 'backlog', lang, t('board.backlog')),
+      next: boardLabel(store.view.list, 'next', lang, t('board.next')),
+    },
   };
   const count = (b: BoardId) => boardTree(store.view!.subjects, b).length;
 
@@ -178,8 +184,9 @@ export function ListPage({ listKey }: { listKey: string }) {
       <div class="q-app">
         <Header onWho={() => setWho({ first: false })} offline={offline} />
         <main class="q-boards" data-board={active} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <Board board="backlog" />
-          <Board board="next" />
+          {(['backlog', 'next'] as BoardId[]).map((b) => (
+            <Board key={b} board={b} renaming={renamingBoard === b} setRenaming={(on) => setRenamingBoard(on ? b : null)} />
+          ))}
         </main>
         <nav class="q-tabs" role="tablist" aria-label={t('board.boards')}>
           {(['backlog', 'next'] as BoardId[]).map((b) => (
@@ -196,10 +203,10 @@ export function ListPage({ listKey }: { listKey: string }) {
                 (dropTarget?.kind === 'tab' && dropTarget.board === b ? ' q-tab--drop' : '') +
                 (bumped === b ? ' q-tab--bump' : '')
               }
-              onClick={() => showBoard(b)}
+              onClick={() => (active === b ? setRenamingBoard(b) : showBoard(b))}
             >
               <span class="q-tab__in">
-                <span class="q-tab__label">{t(b === 'next' ? 'board.next' : 'board.backlog')}</span>
+                <span class="q-tab__label">{ctx.boardVars[b]}</span>
                 <span class="q-tab__count">{count(b)}</span>
               </span>
             </button>

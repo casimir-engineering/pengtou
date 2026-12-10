@@ -23,7 +23,7 @@ const CMD_ORDER: Command[] = ['subtalk', 'next', 'backlog', 'p1', 'p2', 'p3', 'u
 const CMD_PRIO: Partial<Record<Command, number>> = { p1: 1, p2: 2, p3: 3, urgent: 4 };
 
 export function Composer({ board }: { board: Board }) {
-  const { store, state, lang, requireMe } = useList();
+  const { store, state, lang, requireMe, boardVars } = useList();
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [descFocus, setDescFocus] = useState(false);
@@ -81,7 +81,7 @@ export function Composer({ board }: { board: Board }) {
       content: (
         <>
           <span class="q-pop__cmd">/{c}</span>
-          <span class="q-pop__hint">{CMD_PRIO[c] ? prioLabel(CMD_PRIO[c]!) : t(('cmd.' + c) as any)}</span>
+          <span class="q-pop__hint">{CMD_PRIO[c] ? prioLabel(CMD_PRIO[c]!) : t(('cmd.' + c) as any, boardVars)}</span>
           {CMD_PRIO[c] ? <PrioMark value={CMD_PRIO[c]!} /> : null}
         </>
       ),
@@ -99,7 +99,7 @@ export function Composer({ board }: { board: Board }) {
             <PrioMark value={s.priority} />
           </span>
           <Match text={titleOf(s)} query={mode.query.trim()} lang={langAttr(titleOf(s))} />
-          <span class="q-pop__hint q-pop__hint--end">{t(s.board === 'next' ? 'board.next' : 'board.backlog')}</span>
+          <span class="q-pop__hint q-pop__hint--end">{boardVars[s.board]}</span>
         </>
       ),
     }));
@@ -307,7 +307,7 @@ export function Composer({ board }: { board: Board }) {
           )}
           {target && !parent && (
             <span class="q-chip">
-              <span class="q-chip__text">{t(target === 'next' ? 'board.next' : 'board.backlog')}</span>
+              <span class="q-chip__text">{boardVars[target]}</span>
               <button type="button" class="q-chip__x" aria-label={t('composer.remove')} onClick={() => setTarget(null)}>
                 <IconX />
               </button>

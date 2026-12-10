@@ -44,6 +44,7 @@ export const api = {
   createList: (name: string) => call<{ key: string; url: string }>('POST', '/api/lists', { name }),
   getList: (key: string) => call<ListState>('GET', q(key)),
   renameList: (key: string, name: string) => call<ListState>('PATCH', q(key), { name }),
+  renameBoard: (key: string, board: string, name: string | null) => call<ListState>('PATCH', q(key), { boards: { [board]: { name } } }),
   addPerson: (key: string, name: string, avatar?: string | null) =>
     call<{ person: Person }>('POST', q(key) + '/people', avatar ? { name, avatar } : { name }),
   updatePerson: (key: string, id: string, patch: { name?: string; avatar?: string | null }) =>

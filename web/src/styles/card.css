@@ -125,7 +125,7 @@
   .q-card__actions:focus-within > .q-iconbtn,
   .q-card--open > .q-card__actions > .q-iconbtn,
   .q-card__actions > .q-iconbtn[aria-expanded="true"],
-  .q-card__actions > .q-card__tick[aria-pressed="true"] {
+  .q-card--discussed > .q-card__actions > .q-card__restore {
     opacity: 1;
   }
 
@@ -147,39 +147,9 @@
   }
 }
 
-/* Tick: "we talked about this". <button class="q-iconbtn q-card__tick" aria-pressed="false"><span class="q-tick">✓</span></button> */
-.q-tick {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1.4px solid currentColor;
-  border-radius: 50%;
-  transition: background-color var(--q-t1), border-color var(--q-t1), color var(--q-t1);
-}
-
-.q-tick .q-icon {
-  width: 11px;
-  height: 11px;
-  stroke-width: 2;
-  opacity: 0;
-  transition: opacity var(--q-t1);
-}
-
-@media (hover: hover) {
-  .q-card__tick:hover .q-tick .q-icon {
-    opacity: 0.6;
-  }
-}
-
-.q-card__tick[aria-pressed="true"] .q-tick {
-  border-color: var(--q-ink-3);
-  background: var(--q-ink-3);
-  color: var(--q-sheet);
-}
-
-.q-card__tick[aria-pressed="true"] .q-tick .q-icon {
-  opacity: 1;
+/* Archived cards keep their way back in view. */
+.q-card__restore {
+  color: var(--q-ink-3);
 }
 
 /* ---- Description ----------------------------------------------------------------------------- */
@@ -599,7 +569,7 @@
     width: 40px;
   }
 
-  .q-card__tick {
+  .q-card__archive {
     color: var(--q-ink-4);
   }
 
@@ -688,7 +658,7 @@
     margin: 0 -2px 0 0;
   }
 
-  .q-card--child > .q-card__actions > .q-card__tick,
+  .q-card--child > .q-card__actions > .q-card__archive,
   .q-card--child:not(.q-card--open) > .q-card__actions > .q-card__send {
     display: none;
   }

@@ -19,6 +19,10 @@ export interface ListCtxValue {
   settleId: string | null;
   /** A card was sent to this board from a phone: its tab bumps. */
   bump: (b: Board) => void;
+  /** The board's label as the reader sees it. */
+  boardName: (b: Board) => string;
+  /** {backlog, next} labels, for strings that name the boards. */
+  boardVars: { backlog: string; next: string };
 }
 
 export const ListCtx = createContext<ListCtxValue>(null as any);
@@ -35,4 +39,11 @@ export function displayed(s: Subject, lang: string, showOriginal: boolean) {
     title: useTr && s.tr!.title ? s.tr!.title : s.title,
     description: useTr && (s.tr!.description || !s.description) ? s.tr!.description : s.description,
   };
+}
+
+/** A board's label: its custom name (translated into the reader's language when written in the other one), else the default. */
+export function boardLabel(list: ListState['list'], b: Board, lang: Lang, fallback: string): string {
+  const x = list.boards?.[b];
+  if (!x || !x.name) return fallback;
+  return x.nameTr && x.lang && x.lang !== lang ? x.nameTr : x.name;
 }

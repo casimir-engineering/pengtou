@@ -45,6 +45,7 @@ export class Store {
     if (!existsSync(this.path(key))) throw notFound();
     l = JSON.parse(readFileSync(this.path(key), 'utf8'));
     this.lists.set(key, l);
+    normalize(l);
     this.backfill(l);
     return l;
   }
@@ -127,7 +128,7 @@ export class Store {
     do key = newKey(); while (existsSync(this.path(key)));
     const now = Date.now();
     const l = {
-      list: { key, name, nameTr: null, lang: detectLang(name), createdAt: now, updatedAt: now, rev: 1 },
+      list: { key, name, nameTr: null, lang: detectLang(name), boards: defaultBoards(), createdAt: now, updatedAt: now, rev: 1 },
       people: [],
       subjects: [],
     };
@@ -137,16 +138,37 @@ export class Store {
     return l;
   }
 
-  async renameList(key, name) {
+  /** Rename the list and/or its boards. A board name of null or "" goes back to the default. */
+  async patchList(key, body) {
     const l = this.get(key);
-    name = checkName(name, 80, 'name', 'The list name');
-    if (name !== l.list.name) {
+    if (body.name === undefined && body.boards === undefined) throw bad('bad_name', 'Send "name" and/or "boards".');
+    const name = body.name === undefined ? undefined : checkName(body.name, 80, 'name', 'The list name');
+    const boards = {};
+    if (body.boards !== undefined) {
+      if (!body.boards || typeof body.boards !== 'object' || Array.isArray(body.boards)) throw bad('bad_boards', 'boards must be an object: {"backlog": {"name": …}, "next": {"name": …}}.');
+      for (const [id, v] of Object.entries(body.boards)) {
+        checkBoard(id);
+        if (!v || typeof v !== 'object' || v.name === undefined) throw bad('bad_boards', `boards.${id} must be {"name": "…"} (null or "" for the default name).`);
+        const n = v.name === null || (typeof v.name === 'string' && !v.name.trim()) ? null : checkName(v.name, 40, 'board_name', 'A board name');
+        boards[id] = n;
+      }
+    }
+    let changed = false;
+    if (name !== undefined && name !== l.list.name) {
       l.list.name = name;
       l.list.lang = detectLang(name);
       l.list.nameTr = null;
       this.textChangedName(l);
-      await this.commit(l);
+      changed = true;
     }
+    for (const [id, n] of Object.entries(boards)) {
+      const b = l.list.boards[id];
+      if (b.name === n) continue;
+      l.list.boards[id] = { name: n, nameTr: null, lang: n ? detectLang(n) : '' };
+      this.textChangedBoard(l, id);
+      changed = true;
+    }
+    if (changed) await this.commit(l);
     return l;
   }
 
@@ -389,6 +411,14 @@ export class Store {
     this.schedule(l.list.key, '');
   }
 
+  textChangedBoard(l, id) {
+    const b = l.list.boards[id];
+    if (!this.translator.translate || !b.name || !b.lang) return;
+    const hit = translateFromCache([b.name], b.lang, otherLang(b.lang), [], this.cache);
+    if (hit) { b.nameTr = hit[0]; return; }
+    this.schedule(l.list.key, `board:${id}`);
+  }
+
   scheduleName(l) { this.textChangedName(l); if (l.list.nameTr) this.commit(l, { touch: false }).catch(() => {}); }
 
   schedule(key, target) {
@@ -425,7 +455,7 @@ export class Store {
     }
   }
 
-  /** target: subject id, or '' for the list name. */
+  /** target: subject id, '' for the list name, or board:<id> for a board's name. */
   async translateTarget(key, target, attempt = 0) {
     try {
       await this.translateOnce(key, target);
@@ -448,6 +478,18 @@ export class Store {
       await this.commit(l, { touch: false });
       return;
     }
+    if (target.startsWith('board:')) {
+      const id = target.slice(6);
+      const b = l.list.boards?.[id];
+      if (!b || !b.name || !b.lang || b.nameTr) return;
+      const name = b.name;
+      const [t] = await translateTexts([name], b.lang, otherLang(b.lang), [], this.translator.translate, this.cache);
+      const now = l.list.boards[id];
+      if (now.name !== name || now.nameTr) return;
+      now.nameTr = t;
+      await this.commit(l, { touch: false });
+      return;
+    }
     const s = this.findSubject(l, target);
     if (!s || !s.lang || s.tr) return;
     const { title, description, lang } = s;
@@ -462,11 +504,32 @@ export class Store {
   backfill(l) {
     if (!this.translator.translate) return;
     if (l.list.lang && !l.list.nameTr) this.schedule(l.list.key, '');
+    for (const [id, b] of Object.entries(l.list.boards)) if (b.name && b.lang && !b.nameTr) this.schedule(l.list.key, `board:${id}`);
     for (const s of l.subjects) if (s.lang && !s.tr) this.schedule(l.list.key, s.id);
   }
 }
 
 // ---- checks and helpers ----
+
+const defaultBoards = () => ({ backlog: { name: null, nameTr: null, lang: '' }, next: { name: null, nameTr: null, lang: '' } });
+
+/** Lists saved before a field existed get its default. */
+function normalize(l) {
+  const d = defaultBoards();
+  l.list.boards = l.list.boards && typeof l.list.boards === 'object' ? l.list.boards : d;
+  for (const id of ['backlog', 'next']) {
+    const b = l.list.boards[id];
+    l.list.boards[id] = b && typeof b === 'object' ? { name: b.name || null, nameTr: b.nameTr || null, lang: b.lang || '' } : d[id];
+  }
+}
+
+/** A board's name as people see it in English (null = the default). */
+export function boardName(l, id) {
+  const b = l.list.boards?.[id];
+  const dflt = id === 'next' ? 'Next meeting' : 'Backlog';
+  if (!b || !b.name) return dflt;
+  return b.lang === 'zh' && b.nameTr ? `${b.nameTr} (${b.name})` : b.name;
+}
 
 function checkName(v, max, field, what) {
   if (typeof v !== 'string') throw bad(`bad_${field}`, `${what} is required.`);
@@ -521,9 +584,19 @@ export function mentionsIn(people, text) {
   return found;
 }
 
-/** Default order: top level by priority desc, updatedAt desc, discussed last; children under parents. */
-export function ordered(subjects, board) {
-  const cmp = (a, b) => (a.discussed - b.discussed) || (b.priority - a.priority) || (b.updatedAt - a.updatedAt);
-  const top = subjects.filter((s) => s.board === board && !s.parentId).sort(cmp);
-  return top.map((s) => ({ s, children: subjects.filter((c) => c.parentId === s.id).sort(cmp) }));
+/**
+ * What a board shows, in the default order (priority desc, then most recently changed), children under
+ * their parent. archived: false = the board itself; true = its archive. An archived parent takes its
+ * children with it; a sub-subject archived alone shows in the archive on its own.
+ */
+export function ordered(subjects, board, archived = false) {
+  const cmp = (a, b) => (b.priority - a.priority) || (b.updatedAt - a.updatedAt);
+  const byId = new Map(subjects.map((s) => [s.id, s]));
+  const onBoard = subjects.filter((s) => s.board === board);
+  if (!archived) {
+    const top = onBoard.filter((s) => !s.parentId && !s.discussed).sort(cmp);
+    return top.map((s) => ({ s, children: onBoard.filter((c) => c.parentId === s.id && !c.discussed).sort(cmp) }));
+  }
+  const top = onBoard.filter((s) => s.discussed && (!s.parentId || !byId.get(s.parentId)?.discussed)).sort(cmp);
+  return top.map((s) => ({ s, children: s.parentId ? [] : onBoard.filter((c) => c.parentId === s.id).sort(cmp) }));
 }

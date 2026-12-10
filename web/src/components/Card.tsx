@@ -14,6 +14,8 @@ import {
   IconPencil,
   IconStar,
   IconTrash,
+  IconArchive,
+  IconRestore,
   IconUnnest,
 } from '../icons';
 import { displayed, useList } from './context';
@@ -44,7 +46,18 @@ function travel(id: string, from: DOMRect) {
   );
 }
 
-export function Card({ subject: s, children = [], child }: { subject: Subject; children?: Subject[]; child?: boolean }) {
+export function Card({
+  subject: s,
+  children = [],
+  child,
+  archived,
+}: {
+  subject: Subject;
+  children?: Subject[];
+  child?: boolean;
+  /** Shown in the board's archive (itself archived, or under an archived parent). */
+  archived?: boolean;
+}) {
   const ctx = useList();
   const { store, state, lang, editingId, setEditingId, wide } = ctx;
   const [open, setOpen] = useState(false);
@@ -98,10 +111,9 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
     setPop({ kind, style, up });
   };
 
-  const send = () => {
+  const send = (board: 'next' | 'backlog' = toNext ? 'next' : 'backlog') => {
     setPop(null);
     play('send');
-    const board = toNext ? 'next' : 'backlog';
     if (!wide) {
       setAnim('q-card--leave-right');
       setTimeout(() => {
@@ -113,6 +125,16 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
     const from = el.current?.getBoundingClientRect();
     store.patchSubject(s.id, { board });
     if (from) travel(s.id, from);
+  };
+
+  /** Off the board into its archive (with undo), or back from it. */
+  const archive = (on: boolean) => {
+    setPop(null);
+    if (editing) setEditingId(null);
+    play(on ? 'drop' : 'send');
+    if (!on) return store.archive(s.id, false);
+    setAnim('q-card--leave');
+    setTimeout(() => store.archive(s.id, true, () => play('undo')), 180);
   };
 
   const remove = () => {
@@ -127,7 +149,7 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
     child && 'q-card--child',
     isOpen && 'q-card--open',
     editing && 'q-card--editing',
-    s.discussed && 'q-card--discussed',
+    archived && 'q-card--discussed',
     ctx.dragId === s.id && 'q-card--ghost',
     ctx.dropTarget?.kind === 'card' && ctx.dropTarget.id === s.id && 'q-card--drop-nest',
     anim,
@@ -135,16 +157,20 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
     .filter(Boolean)
     .join(' ');
 
-  const sendLabel = toNext ? t('card.toNext') : t('card.toBacklog');
-  const SendIcon = toNext ? IconArrowRight : IconArrowLeft;
+  const toNextLabel = t('card.toNext', ctx.boardVars);
+  const toBacklogLabel = t('card.toBacklog', ctx.boardVars);
+  // Backlog cards: → to the next board. Next cards: ✓ talked about, archive it.
+  const primaryLabel = toNext ? toNextLabel : t('card.done');
+  const restoreLabel = t('card.restoreTip', { board: ctx.boardName(s.board) });
+  const restorable = archived && s.discussed;
 
   return (
     <li
       class={cls}
       ref={el}
       data-id={s.id}
-      data-drop={editing ? undefined : 'card:' + s.id}
-      onPointerDown={(e) => !editing && el.current && pressStart(e as PointerEvent, s.id, el.current)}
+      data-drop={editing || archived ? undefined : 'card:' + s.id}
+      onPointerDown={(e) => !editing && !archived && el.current && pressStart(e as PointerEvent, s.id, el.current)}
     >
       <button
         type="button"
@@ -186,20 +212,8 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
       )}
 
       <div class="q-card__actions">
-        {!editing && (
+        {!editing && !archived && (
           <>
-            <button
-              type="button"
-              class="q-iconbtn q-card__tick"
-              aria-pressed={s.discussed}
-              aria-label={s.discussed ? t('card.markNotDiscussed') : t('card.markDiscussed')}
-              data-tip={s.discussed ? t('card.markNotDiscussed') : t('card.markDiscussed')}
-              onClick={() => store.patchSubject(s.id, { discussed: !s.discussed })}
-            >
-              <span class="q-tick">
-                <IconCheck />
-              </span>
-            </button>
             <button
               type="button"
               class="q-iconbtn q-card__edit"
@@ -209,6 +223,17 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
             >
               <IconPencil />
             </button>
+            {toNext && (
+              <button
+                type="button"
+                class="q-iconbtn q-card__archive"
+                aria-label={t('card.archive')}
+                data-tip={t('card.archive')}
+                onClick={() => archive(true)}
+              >
+                <IconArchive />
+              </button>
+            )}
           </>
         )}
         <button
@@ -222,12 +247,24 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
         >
           <IconDots />
         </button>
-        {!editing && (
+        {restorable && (
+          <button
+            type="button"
+            class="q-iconbtn q-card__restore"
+            aria-label={restoreLabel}
+            data-tip={restoreLabel}
+            data-tip-side="end"
+            onClick={() => archive(false)}
+          >
+            <IconRestore />
+          </button>
+        )}
+        {!editing && !archived && (
           <button
             type="button"
             class="q-iconbtn q-card__send"
-            aria-label={sendLabel}
-            data-tip={sendLabel}
+            aria-label={primaryLabel}
+            data-tip={primaryLabel}
             data-tip-side="end"
             data-tip-open={tipOpen ? '' : undefined}
             onPointerDown={(e) => {
@@ -250,10 +287,11 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
                 longPressed.current = false;
                 return;
               }
-              send();
+              if (toNext) send('next');
+              else archive(true);
             }}
           >
-            <SendIcon />
+            {toNext ? <IconArrowRight /> : <IconCheck />}
           </button>
         )}
       </div>
@@ -327,7 +365,7 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
       {children.length > 0 && (
         <ol class="q-card__children">
           {children.map((c) => (
-            <Card key={c.id} subject={c} child />
+            <Card key={c.id} subject={c} child archived={archived} />
           ))}
         </ol>
       )}
@@ -360,7 +398,7 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
             }}
           />
           <div class="q-pop__sep" />
-          {!editing && (
+          {!editing && !archived && (
             <button
               type="button"
               role="menuitem"
@@ -374,23 +412,25 @@ export function Card({ subject: s, children = [], child }: { subject: Subject; c
               <span class="q-pop__text">{t('card.edit')}</span>
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            class="q-pop__item"
-            onClick={() => {
-              setPop(null);
-              store.patchSubject(s.id, { discussed: !s.discussed });
-            }}
-          >
-            <IconCheck />
-            <span class="q-pop__text">{s.discussed ? t('card.markNotDiscussed') : t('card.markDiscussed')}</span>
-          </button>
-          <button type="button" role="menuitem" class="q-pop__item" onClick={send}>
-            <SendIcon />
-            <span class="q-pop__text">{sendLabel}</span>
-          </button>
-          {s.parentId && (
+          {!archived && (
+            <button type="button" role="menuitem" class="q-pop__item" onClick={() => send(toNext ? 'next' : 'backlog')}>
+              {toNext ? <IconArrowRight /> : <IconArrowLeft />}
+              <span class="q-pop__text">{toNext ? toNextLabel : toBacklogLabel}</span>
+            </button>
+          )}
+          {!archived && (
+            <button type="button" role="menuitem" class="q-pop__item" onClick={() => archive(true)}>
+              <IconArchive />
+              <span class="q-pop__text">{t('card.archive')}</span>
+            </button>
+          )}
+          {restorable && (
+            <button type="button" role="menuitem" class="q-pop__item" onClick={() => archive(false)}>
+              <IconRestore />
+              <span class="q-pop__text">{restoreLabel}</span>
+            </button>
+          )}
+          {s.parentId && !archived && (
             <button
               type="button"
               role="menuitem"

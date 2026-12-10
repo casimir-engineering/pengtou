@@ -5,7 +5,7 @@ import { brand } from './brand.js';
 import { HttpError } from './util.js';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const BOARD = { type: 'string', enum: ['backlog', 'next'], description: '"backlog" or "next" (the next meeting)' };
+const BOARD = { type: 'string', enum: ['backlog', 'next'], description: '"backlog" or "next" (next time you meet); the boards\' labels may be renamed, these ids stay' };
 const BY = { type: 'string', description: 'Your person id (p_…), from get_list or add_person' };
 const ID = { type: 'string', description: 'Subject id (s_…)' };
 const PRIO = { type: 'integer', minimum: 0, maximum: 4, description: '0 none, 1 ★, 2 ★★, 3 ★★★, 4 urgent (!)' };
@@ -13,7 +13,7 @@ const PRIO = { type: 'integer', minimum: 0, maximum: 4, description: '0 none, 1 
 const TOOLS = [
   {
     name: 'get_list',
-    description: 'The whole list: its name, the people (with ids) and every subject with board, priority, sub-subjects (parentId), discussed flag and translation (tr).',
+    description: 'The whole list: its name, the people (with ids) and every subject with board, priority, sub-subjects (parentId), discussed (= archived) and translation (tr). list.boards holds the current labels of the boards.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
   },
@@ -35,7 +35,7 @@ const TOOLS = [
   },
   {
     name: 'update_subject',
-    description: 'Change any of a subject\'s title, description, board, priority, parentId (null takes it out of its parent) or discussed.',
+    description: 'Change any of a subject\'s title, description, board, priority, parentId (null takes it out of its parent) or discussed (true archives it).',
     inputSchema: {
       type: 'object', required: ['id'],
       properties: {
@@ -46,7 +46,7 @@ const TOOLS = [
   },
   {
     name: 'move_subject',
-    description: 'Move a subject to the next meeting or back to the backlog. Its sub-subjects follow; a sub-subject moved alone leaves its parent.',
+    description: 'Move a subject to next time (next) or back to the backlog. Its sub-subjects follow; a sub-subject moved alone leaves its parent.',
     inputSchema: { type: 'object', required: ['id', 'to'], properties: { id: ID, to: BOARD, by: BY } },
   },
   {
@@ -61,7 +61,7 @@ const TOOLS = [
   },
   {
     name: 'mark_discussed',
-    description: 'Tick a subject as discussed (or untick with discussed: false).',
+    description: 'Archive a subject once it has been talked about, or to set it aside: it leaves its board, with its sub-subjects, and waits in the board\'s archive. discussed: false brings it back.',
     inputSchema: { type: 'object', required: ['id'], properties: { id: ID, discussed: { type: 'boolean', default: true }, by: BY } },
   },
   {
@@ -141,7 +141,7 @@ async function handleOne(store, key, msg) {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: brand.short.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: brand.name, version: '1.0.0' },
-        instructions: `This is "${l.list.name}", a shared list of subjects for a team's meetings, with two boards: backlog and next (the next meeting). You can do everything a person can. First call get_list; if you are not among its people, add_person (ask your human which name to use if unsure), then pass your person id as "by" on every change. Write in English or Chinese; translations appear automatically.`,
+        instructions: `This is "${l.list.name}", a shared list of things some people want to talk about together, with two boards: backlog and next (next time they meet; the labels people see may be renamed, see list.boards). You can do everything a person can. First call get_list; if you are not among its people, add_person (ask your human which name to use if unsure), then pass your person id as "by" on every change. Write in English or Chinese; translations appear automatically.`,
       });
     }
     case 'ping':

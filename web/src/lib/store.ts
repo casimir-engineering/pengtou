@@ -371,6 +371,37 @@ export class ListStore {
     );
   }
 
+  /** null or '' gives the board its default name back. */
+  renameBoard(board: Board, name: string | null) {
+    const n = name && name.trim() ? name.replace(/\s+/g, ' ').trim().slice(0, 40) : null;
+    return this.mutate(
+      (s) => {
+        const boards = { ...(s.list.boards || { backlog: { name: null, nameTr: null, lang: '' }, next: { name: null, nameTr: null, lang: '' } }) };
+        boards[board] = { name: n, nameTr: null, lang: '' };
+        return { ...s, list: { ...s.list, boards } };
+      },
+      () => api.renameBoard(this.key, board, n),
+      (s, r) => (r && r.list ? r : s),
+    );
+  }
+
+  /** Archive (or bring back) a subject; archiving offers an undo. */
+  archive(id: string, on: boolean, onUndo?: () => void) {
+    this.patchSubject(id, { discussed: on });
+    if (!on) return;
+    showToast(
+      {
+        text: t('toast.archived'),
+        action: t('toast.undo'),
+        onAction: () => {
+          this.patchSubject(id, { discussed: false });
+          onUndo?.();
+        },
+      },
+      6000,
+    );
+  }
+
   async upload(blob: Blob): Promise<string> {
     const r = await api.upload(this.key, blob);
     return r.url;
