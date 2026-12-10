@@ -26,6 +26,8 @@ import { useDismiss } from './hooks';
 import { useEditorModule } from './LazyEditor';
 import { Conclusion } from './Conclusion';
 import type { MdEditorApi } from '../editor/MdEditor';
+import { Match, Pop as Suggest } from './Pop';
+import { matchPeople, tokenAt } from '../lib/suggest';
 
 type Pop = null | { kind: 'prio' | 'menu'; style: Record<string, string>; up: boolean };
 
@@ -234,6 +236,25 @@ export function Card({
   const restoreLabel = t('card.restoreTip', { board: ctx.boardName(s.board) });
   const restorable = done && s.discussed;
 
+  // people offered while an @name is being typed in the title
+  const [at, setAt] = useState<{ start: number; query: string; active: number; left: number; top: number } | null>(null);
+  const atPeople = at ? matchPeople(state.people, at.query) : [];
+  const refreshAt = () => {
+    const f = titleRef.current;
+    if (!f) return setAt(null);
+    const tok = tokenAt(f.value, f.selectionStart ?? f.value.length);
+    if (!tok || tok.kind !== '@' || !matchPeople(state.people, tok.query).length) return setAt(null);
+    setAt({ start: tok.start, query: tok.query, active: 0, left: f.offsetLeft, top: f.offsetTop + f.offsetHeight + 4 });
+  };
+  const pickAt = (id: string) => {
+    const f = titleRef.current;
+    const p = state.people.find((x) => x.id === id);
+    if (!f || !p || !at) return;
+    f.setRangeText('@' + p.name + ' ', at.start, f.selectionStart ?? f.value.length, 'end');
+    fitTitle(f);
+    setAt(null);
+  };
+
   return (
     <li
       class={cls}
@@ -296,7 +317,13 @@ export function Card({
         <textarea
           ref={titleRef}
           rows={1}
-          onInput={(e) => fitTitle(e.target as HTMLTextAreaElement)}
+          onInput={(e) => {
+            fitTitle(e.target as HTMLTextAreaElement);
+            refreshAt();
+          }}
+          onClick={refreshAt}
+          onKeyUp={(e) => (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') && !(at && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) && refreshAt()}
+          onBlur={() => setAt(null)}
           class="q-card__title-input"
           defaultValue={s.title}
           aria-label={t('card.subject')}
@@ -304,6 +331,22 @@ export function Card({
           lang={langAttr(s.title, s.lang)}
           onKeyDown={(e) => {
             if (e.isComposing || e.keyCode === 229) return;
+            if (at && atPeople.length) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const d = e.key === 'ArrowDown' ? 1 : -1;
+                return setAt({ ...at, active: (at.active + d + atPeople.length) % atPeople.length });
+              }
+              if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                return pickAt(atPeople[Math.min(at.active, atPeople.length - 1)].id);
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                return setAt(null);
+              }
+            }
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               // leaving the field saves it, while it is still there to be read
@@ -325,6 +368,23 @@ export function Card({
         >
           <InlineText text={view.title} people={state.people} me={store.me} />
         </h3>
+      )}
+
+      {editing && at && atPeople.length > 0 && (
+        <Suggest
+          rows={atPeople.map((p) => ({
+            key: p.id,
+            content: (
+              <>
+                <Avatar person={p} size="sm" />
+                <Match text={p.name} query={at.query} lang={langAttr(p.name)} />
+              </>
+            ),
+          }))}
+          active={Math.min(at.active, atPeople.length - 1)}
+          onPick={pickAt}
+          style={{ left: at.left + 'px', top: at.top + 'px' }}
+        />
       )}
 
       <div class="q-card__actions">
