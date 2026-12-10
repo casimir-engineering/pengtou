@@ -21,7 +21,10 @@
     "kids kids  kids"
     "hint hint  hint";
   align-items: start;
-  padding: 14px 12px 12px 12px;
+  --q-card-pt: 14px;
+  --q-card-pl: 12px;
+  --q-card-pr: 12px;
+  padding: var(--q-card-pt) var(--q-card-pr) 12px var(--q-card-pl);
   border-radius: var(--q-r-card);
   background: var(--q-sheet);
   box-shadow: var(--q-shadow-slip);
@@ -177,6 +180,55 @@
 
 .q-card--open {
   cursor: auto;
+}
+
+/* Open: the title area is a band across the top of the card, set apart by a faint fill and a hairline.
+   A click on it folds the card again. It is drawn behind the title and the buttons. */
+.q-card--open:not(.q-card--child)::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: stretch;
+  margin: calc(-1 * var(--q-card-pt)) calc(-1 * var(--q-card-pr)) -10px calc(-1 * var(--q-card-pl));
+  border-bottom: 1px solid var(--q-rule);
+  border-radius: var(--q-r-card) var(--q-r-card) 0 0;
+  background: var(--q-hover);
+  transition: background-color var(--q-t1);
+}
+
+.q-card--open:not(.q-card--child):not(.q-card--editing)::before,
+.q-card--open:not(.q-card--editing) > .q-card__title {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .q-card--open:not(.q-card--child):not(.q-card--editing):hover::before {
+    background: var(--q-press);
+  }
+
+  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__body:hover)::before,
+  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__foot:hover)::before,
+  .q-card--open:not(.q-card--child):not(.q-card--editing):has(> .q-card__children:hover)::before {
+    background: var(--q-hover);
+  }
+}
+
+.q-card--open:not(.q-card--child) > .q-card__body {
+  margin-top: 22px;
+}
+
+/* The open description: a click in the text edits it. */
+.q-card__desc {
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: var(--q-r2);
+  cursor: text;
+}
+
+@media (hover: hover) {
+  .q-card__desc:hover {
+    background: var(--q-hover);
+  }
 }
 
 /* Description, outcome and conclusion stack; a closed card's thumbnail sits beside its preview. */
@@ -638,7 +690,8 @@
       ".    foot  actions"
       "kids kids  kids"
       "hint hint  hint";
-    padding: 14px 10px 5px 12px;
+    --q-card-pr: 10px;
+    padding: var(--q-card-pt) var(--q-card-pr) 5px var(--q-card-pl);
   }
 
   /* The title runs the full width; "more" sits over its top-right corner. */
@@ -666,11 +719,6 @@
 
   .q-card__discuss {
     color: var(--q-ink-4);
-  }
-
-  /* Editing is in the menu; the pencil shows once the card is open. */
-  .q-card:not(.q-card--open) > .q-card__actions > .q-card__edit {
-    display: none;
   }
 
   .q-card__foot {
@@ -773,6 +821,7 @@
 
   .q-card--dragging,
   .q-card--child.q-card--dragging {
-    padding: 14px 10px 5px 12px;
+    --q-card-pr: 10px;
+    padding: var(--q-card-pt) var(--q-card-pr) 5px var(--q-card-pl);
   }
 }

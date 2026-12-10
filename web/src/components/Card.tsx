@@ -75,6 +75,7 @@ export function Card({
   const editorApi = useRef<MdEditorApi | null>(null);
   const tipTimer = useRef<number>();
   const longPressed = useRef(false);
+  const editFromText = useRef(false);
   useDismiss([popRef, prioBtn, menuBtn], !!pop, () => setPop(null));
 
   const editing = editingId === s.id;
@@ -98,8 +99,28 @@ export function Card({
     if (ctx.settleId === s.id) setAnim('q-card--settle');
   }, [ctx.settleId]);
   useLayoutEffect(() => {
-    if (editing) titleRef.current?.focus();
+    if (!editing) return;
+    if (!editFromText.current) return void titleRef.current?.focus();
+    // the edit started with a click in the description: the caret goes there once the editor is in
+    editFromText.current = false;
+    let tries = 0;
+    let timer = 0;
+    const focus = () => {
+      if (editorApi.current) editorApi.current.focus();
+      else if (tries++ < 80) timer = window.setTimeout(focus, 25);
+    };
+    focus();
+    return () => clearTimeout(timer);
   }, [editing]);
+
+  /** A click in the description (or its empty prompt) edits it in place; selecting text does not. */
+  const editText = (e: MouseEvent) => {
+    if ((e.target as Element).closest('a, input')) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && el.current?.contains(sel.anchorNode)) return;
+    editFromText.current = true;
+    setEditingId(s.id);
+  };
 
   const openPop = (kind: 'prio' | 'menu', btn: HTMLElement | null) => {
     if (pop?.kind === kind) return setPop(null);
@@ -178,8 +199,11 @@ export function Card({
       onClick={(e) => {
         // A click anywhere on a closed card opens it; controls, links and its sub-subjects keep their own clicks.
         const target = e.target as Element;
-        if (open || editing || target.closest(CARD_CONTROLS) || target.closest('.q-card') !== el.current) return;
-        setOpen(true);
+        if (editing || target.closest(CARD_CONTROLS) || target.closest('.q-card') !== el.current) return;
+        if (!open) return setOpen(true);
+        // Open: the title area (the band across the top of the card) folds it again.
+        const title = el.current?.querySelector(':scope > .q-card__title');
+        if (title && (e as MouseEvent).clientY <= title.getBoundingClientRect().bottom + 10) setOpen(false);
       }}
     >
       <button
@@ -219,10 +243,6 @@ export function Card({
         <h3
           class="q-card__title"
           lang={view.lang}
-          onClick={(e) => {
-            // closed: the card's own click opens it; open: the title folds it again
-            if (open && !(e.target as Element).closest('a')) setOpen(false);
-          }}
         >
           <InlineText text={view.title} people={state.people} me={store.me} />
         </h3>
@@ -231,15 +251,6 @@ export function Card({
       <div class="q-card__actions">
         {!editing && (
           <>
-            <button
-              type="button"
-              class="q-iconbtn q-card__edit"
-              aria-label={t('card.edit')}
-              data-tip={t('card.edit')}
-              onClick={() => setEditingId(s.id)}
-            >
-              <IconPencil />
-            </button>
             {toNext && !done && (
               <button
                 type="button"
@@ -323,15 +334,21 @@ export function Card({
             )
           ) : open ? (
             description ? (
-              <Markdown
-                text={description}
-                people={state.people}
-                me={store.me}
-                lang={view.lang}
-                nodrag
-                onToggleTask={(i) => store.patchSubject(s.id, { description: toggleTask(s.description, i) })}
-              />
-            ) : null
+              <div class="q-card__desc" data-nodrag="" onClick={(e) => editText(e as MouseEvent)}>
+                <Markdown
+                  text={description}
+                  people={state.people}
+                  me={store.me}
+                  lang={view.lang}
+                  nodrag
+                  onToggleTask={(i) => store.patchSubject(s.id, { description: toggleTask(s.description, i) })}
+                />
+              </div>
+            ) : (
+              <button type="button" class="q-conclusion__prompt q-card__desc-prompt" onClick={(e) => editText(e as MouseEvent)}>
+                {t('card.descPrompt')}
+              </button>
+            )
           ) : excerpt ? (
             <MarkdownPreview text={excerpt} people={state.people} me={store.me} lang={view.lang} />
           ) : null}
