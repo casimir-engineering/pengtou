@@ -117,6 +117,23 @@ export function toggleTask(src: string, index: number): string {
 }
 
 /**
+ * The start of a description for the preview on a folded card: its first lines as they are, so the
+ * preview is rendered like the full text (headings, lists, quotes), minus pictures.
+ */
+export function previewMarkdown(src: string): string {
+  const out: string[] = [];
+  let filled = 0;
+  for (const raw of (src || '').split('\n')) {
+    const l = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+    if (l.trim()) filled++;
+    else if (raw.trim()) continue; // a line that was only a picture
+    out.push(l);
+    if (filled >= 6) break;
+  }
+  return out.join('\n').trim();
+}
+
+/**
  * The description flattened to one paragraph for the two-line preview on a closed card:
  * block marks, pictures and code blocks dropped, inline formatting and mentions kept.
  */

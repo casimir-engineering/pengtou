@@ -3,7 +3,7 @@ import type { Subject } from '../types';
 import { langAttr, t } from '../lib/i18n';
 import { pressStart } from '../lib/dnd';
 import { play } from '../sound';
-import { excerptMarkdown, firstImage, toggleTask } from '../lib/markdown';
+import { excerptMarkdown, firstImage, previewMarkdown, toggleTask } from '../lib/markdown';
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -19,7 +19,7 @@ import {
 } from '../icons';
 import { displayed, useList } from './context';
 import { Avatar } from './Avatar';
-import { InlineText, Markdown } from './Markdown';
+import { InlineText, Markdown, MarkdownPreview } from './Markdown';
 import { PrioMark, PrioRow, prioLabel } from './Prio';
 import { useDismiss } from './hooks';
 import { useEditorModule } from './LazyEditor';
@@ -84,7 +84,7 @@ export function Card({
   const toNext = s.board === 'backlog';
   const description = view.description;
   const thumb = !open && description ? firstImage(description) : null;
-  const excerpt = !open && description ? excerptMarkdown(description) : '';
+  const excerpt = !open && description ? previewMarkdown(description) : '';
   const isOpen = open || editing;
   // closed discussed cards show what was decided at a glance
   const outcome = !isOpen && done && view.conclusion.trim() ? excerptMarkdown(view.conclusion.trim().split('\n')[0]).replace(/\\([.)])/g, '$1').slice(0, 160) : '';
@@ -333,7 +333,7 @@ export function Card({
               />
             ) : null
           ) : excerpt ? (
-            <Markdown class="md--clamp" text={excerpt} people={state.people} me={store.me} lang={view.lang} />
+            <MarkdownPreview text={excerpt} people={state.people} me={store.me} lang={view.lang} />
           ) : null}
           {thumb && <img class="q-card__thumb" src={thumb} alt="" loading="lazy" decoding="async" />}
           {outcome && (

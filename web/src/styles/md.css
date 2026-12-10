@@ -254,50 +254,48 @@
   font-weight: var(--q-w-strong);
 }
 
-/* Short preview on a collapsed card: the first two lines, everything at body size, no pictures. */
-.md--clamp {
-  --q-clamp: 2;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--q-clamp);
-  max-height: calc(var(--q-clamp) * var(--q-lh) * 1em);
+/* Preview on a folded card: the start of the description, really rendered (headings, lists, quotes,
+   bold…), at body size, three lines high. `is-clipped` is set when there is more, and fades the last line. */
+.md--preview {
+  max-height: calc(3 * var(--q-lh) * 1em);
   overflow: hidden;
   font-size: var(--q-fs-md);
+  line-height: var(--q-lh);
   color: var(--q-ink-2);
 }
 
-.md--clamp > *,
-.md--clamp > * + *,
-.md--clamp > h1:not(:first-child),
-.md--clamp > h2:not(:first-child),
-.md--clamp > h3:not(:first-child),
-.md--clamp li + li {
+.md--preview.is-clipped {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5em), transparent);
+}
+
+.md--preview > *,
+.md--preview > * + *,
+.md--preview > h1:not(:first-child),
+.md--preview > h2:not(:first-child),
+.md--preview > h3:not(:first-child),
+.md--preview li + li {
   margin-top: 0;
 }
 
-.md--clamp h1,
-.md--clamp h2,
-.md--clamp h3,
-.md--clamp h4 {
+.md--preview h1,
+.md--preview h2,
+.md--preview h3,
+.md--preview h4 {
   font-size: 1em;
-  font-weight: var(--q-w-medium);
+  font-weight: var(--q-w-strong);
   line-height: var(--q-lh);
   letter-spacing: 0;
-  color: inherit;
+  color: var(--q-ink);
 }
 
-.md--clamp img,
-.md--clamp pre,
-.md--clamp hr,
-.md--clamp table {
+.md--preview img,
+.md--preview pre,
+.md--preview hr,
+.md--preview table {
   display: none;
 }
 
-.md--clamp blockquote {
-  border-left: 0;
-  padding-left: 0;
-  color: inherit;
-}
 
 /* ---- Live editor -------------------------------------------------------------------------- */
 
