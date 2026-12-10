@@ -133,6 +133,15 @@ export function IconImage(p: IconProps) {
 }
 
 /** Add. */
+export function IconSearch(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="9" cy="9" r="4.75" />
+      <path d="M12.6 12.6l3.4 3.4" />
+    </Svg>
+  );
+}
+
 export function IconPlus(p: IconProps) {
   return (
     <Svg {...p}>

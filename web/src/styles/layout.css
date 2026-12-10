@@ -798,3 +798,156 @@
     color: var(--q-ink);
   }
 }
+
+/* ---- Search: the line at the top of the list ------------------------------------------------- */
+
+.q-search {
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--q-margin) minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0 var(--q-s2);
+  border-bottom: 1px solid var(--q-rule-2);
+  transition: border-color var(--q-t1);
+}
+
+.q-search:focus-within,
+.q-search--on {
+  border-bottom-color: var(--q-ink);
+}
+
+.q-search__icon {
+  color: var(--q-ink-4);
+  transition: color var(--q-t1);
+}
+
+.q-search:focus-within .q-search__icon,
+.q-search--on .q-search__icon {
+  color: var(--q-ink);
+}
+
+.q-search__input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: var(--q-fs-lg);
+  line-height: 24px;
+  outline: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.q-search__input::-webkit-search-cancel-button,
+.q-search__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  display: none;
+}
+
+.q-search__clear {
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+}
+
+/* What the search found takes the place of the boards. */
+.q-results {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 720px;
+  justify-self: center;
+}
+
+.q-results > .q-board__list {
+  margin-top: 0;
+}
+
+/* ---- "Add a subject" is an empty card, first in the board ------------------------------------- */
+
+.q-composer {
+  margin-top: var(--q-s4);
+  padding: 2px 12px;
+  border-bottom: 0;
+  border-radius: var(--q-r-card);
+  background: var(--q-sheet);
+  box-shadow: var(--q-shadow-slip);
+  opacity: 0.72;
+  transition: opacity var(--q-t1), box-shadow var(--q-t2);
+}
+
+.q-composer:hover,
+.q-composer:focus-within,
+.q-composer--open {
+  opacity: 1;
+}
+
+.q-composer:focus-within,
+.q-composer--open {
+  box-shadow: var(--q-shadow-hover);
+}
+
+.q-composer + .q-board__list {
+  margin-top: 10px;
+}
+
+@media (max-width: 759.98px) {
+  /* The search stays under the header; the card to write a subject scrolls with the others. */
+  .q-search {
+    position: sticky;
+    top: calc(var(--q-header-h) + env(safe-area-inset-top, 0px));
+    z-index: 20;
+    margin: 0 -8px;
+    padding: 0 8px;
+    background: var(--q-paper);
+  }
+
+  .q-search__input {
+    min-height: 48px;
+    padding: 12px 0;
+  }
+
+  .q-composer {
+    position: relative;
+    top: auto;
+    z-index: auto;
+    margin: var(--q-s3) 0 0;
+    padding: 0 10px;
+    background: var(--q-sheet);
+  }
+
+  .q-composer--open {
+    max-height: none;
+    overflow: visible;
+    box-shadow: var(--q-shadow-hover);
+  }
+
+  .q-composer + .q-board__list {
+    margin-top: 10px;
+  }
+
+  /* One board at a time, picked by its tab; Discussed has its own tab. */
+  .q-boards[data-board="discussed"] > .q-board--next,
+  .q-boards[data-board="discussed"] > .q-board--backlog,
+  .q-boards:not([data-board="discussed"]) > .q-board--discussed,
+  .q-board--next > .q-done {
+    display: none;
+  }
+
+  .q-boards[data-board="discussed"] > .q-board--discussed {
+    animation: q-board-from-right var(--q-t2) var(--q-ease);
+  }
+
+  .q-results {
+    max-width: none;
+  }
+
+  .q-results > .q-board__list {
+    margin-top: var(--q-s3);
+  }
+
+  .q-tab {
+    min-height: 112px;
+  }
+}

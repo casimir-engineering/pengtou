@@ -45,6 +45,8 @@ const q = (key: string) => '/api/q/' + encodeURIComponent(key);
 export const api = {
   createList: (name: string) => call<{ key: string; url: string }>('POST', '/api/lists', { name }),
   getList: (key: string) => call<ListState>('GET', q(key)),
+  search: (key: string, text: string) =>
+    call<{ results: { id: string; score: number }[] }>('GET', q(key) + '/search?q=' + encodeURIComponent(text)),
   renameList: (key: string, name: string) => call<ListState>('PATCH', q(key), { name }),
   renameBoard: (key: string, board: string, name: string | null) => call<ListState>('PATCH', q(key), { boards: { [board]: { name } } }),
   addPerson: (key: string, name: string, avatar?: string | null) =>

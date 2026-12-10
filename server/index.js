@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { brand } from './brand.js';
 import { Store, boardName } from './store.js';
 import { translatorFromEnv } from './translate.js';
+import { rank } from './semantic.js';
 import { agentGuide, homeGuide, openapi } from './agent.js';
 import { handleMcp } from './mcp.js';
 import {
@@ -23,6 +24,24 @@ const BASE_URL = (process.env.APP_BASE_URL || '').replace(/\/+$/, '');
 
 const translator = translatorFromEnv();
 const store = new Store(DATA, translator);
+
+// A Chinese search is compared in English, like the subjects' English text.
+const queryEn = new Map();
+async function toEnglish(q) {
+  if (queryEn.has(q)) return queryEn.get(q);
+  if (!translator.translate) return q;
+  try {
+    const [en] = await Promise.race([
+      translator.translate([q], 'zh', 'en'),
+      new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500)),
+    ]);
+    if (queryEn.size > 2000) queryEn.clear();
+    queryEn.set(q, en || q);
+    return en || q;
+  } catch {
+    return q;
+  }
+}
 const createLimiter = new RateLimiter(20, 1 / 30);   // 20 at once, then one every 30 s
 const uploadLimiter = new RateLimiter(60, 1);        // 60 at once, then one a second
 const MAX_SSE = 5000;
@@ -341,6 +360,13 @@ async function route(req, res) {
         const body = await readJson(req, 16 << 10);
         return sendJson(res, 200, await store.patchList(key, body));
       }
+    } else if (rest === '/search' && (m === 'GET' || m === 'HEAD')) {
+      // subjects close in meaning to ?q=, closest first; the page adds its own word matches
+      const l = store.get(key);
+      let q = (url.searchParams.get('q') || '').trim().slice(0, 200);
+      if (!q) return sendJson(res, 200, { results: [] });
+      if (/[\u3400-\u9fff]/.test(q)) q = await toEnglish(q);
+      return sendJson(res, 200, { results: rank(key, l.subjects, q) }, { 'Cache-Control': 'no-store' });
     } else if (rest === '/events' && m === 'GET') {
       return events(req, res, key);
     } else if (rest === '/people' && m === 'POST') {

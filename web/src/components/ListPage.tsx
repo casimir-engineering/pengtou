@@ -13,9 +13,15 @@ import { Board } from './Board';
 import { Header, listTitle } from './Header';
 import { WhoSheet } from './WhoSheet';
 import { MentionBubble } from './MentionBubble';
+import { SearchBar, SearchResults } from './Search';
+import { Card } from './Card';
 import { Toast } from './Toast';
 import { useMedia } from './hooks';
 import { preloadEditor } from './LazyEditor';
+
+type Tab = BoardId | 'discussed';
+/** The phone's tabs, top to bottom; a swipe goes to the neighbour. */
+const TABS: Tab[] = ['next', 'backlog', 'discussed'];
 
 export function ListPage({ listKey }: { listKey: string }) {
   const lang = useLang();
@@ -24,7 +30,8 @@ export function ListPage({ listKey }: { listKey: string }) {
   const [who, setWho] = useState<{ first: boolean } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const wide = useMedia('(min-width: 760px)');
-  const [active, setActive] = useState<BoardId>('next'); // a phone opens on what is up for discussion
+  const [active, setActive] = useState<Tab>('next'); // a phone opens on what is up for discussion
+  const [query, setQuery] = useState('');
   const [offline, setOffline] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -76,7 +83,7 @@ export function ListPage({ listKey }: { listKey: string }) {
     return () => clearTimeout(id);
   }, [bumped]);
 
-  const showBoard = (b: BoardId) => {
+  const showBoard = (b: Tab) => {
     setActive(b);
   };
 
@@ -146,7 +153,8 @@ export function ListPage({ listKey }: { listKey: string }) {
     const dx = e.changedTouches[0].clientX - s.x;
     const dy = e.changedTouches[0].clientY - s.y;
     if (Date.now() - s.t > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    showBoard(dx < 0 ? 'next' : 'backlog');
+    const at = TABS.indexOf(active) + (dx < 0 ? 1 : -1);
+    if (TABS[at]) showBoard(TABS[at]);
   };
 
   if (store.status === 'loading') return <div class="q-app" />;
@@ -194,36 +202,70 @@ export function ListPage({ listKey }: { listKey: string }) {
     },
   };
   const count = (b: BoardId) => boardTree(store.view!.subjects, b).length;
+  const discussed = boardTree(store.view.subjects, 'next', true);
+  const searching = query.trim().length > 0;
 
   return (
     <ListCtx.Provider value={ctx}>
       <div class="q-app">
         <Header onWho={() => setWho({ first: false })} offline={offline} />
-        <main class="q-boards" data-board={active} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          {(['backlog', 'next'] as BoardId[]).map((b) => (
-            <Board key={b} board={b} renaming={renamingBoard === b} setRenaming={(on) => setRenamingBoard(on ? b : null)} />
-          ))}
+        <main
+          class={'q-boards' + (searching ? ' q-boards--search' : '')}
+          data-board={active}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+        >
+          <SearchBar value={query} onChange={setQuery} />
+          {searching ? (
+            <SearchResults query={query} />
+          ) : (
+            <>
+              {(['backlog', 'next'] as BoardId[]).map((b) => (
+                <Board key={b} board={b} renaming={renamingBoard === b} setRenaming={(on) => setRenamingBoard(on ? b : null)} />
+              ))}
+              {!wide && (
+                <section class="q-board q-board--discussed" aria-label={t('board.discussed')}>
+                  {discussed.length > 0 ? (
+                    <ol class="q-board__list">
+                      {discussed.map((n) => (
+                        <Card key={n.subject.id} subject={n.subject} children={n.children} done />
+                      ))}
+                    </ol>
+                  ) : (
+                    <p class="q-empty">{t('board.emptyDiscussed')}</p>
+                  )}
+                </section>
+              )}
+            </>
+          )}
         </main>
         <nav class="q-tabs" role="tablist" aria-label={t('board.boards')}>
-          {(['next', 'backlog'] as BoardId[]).map((b) => (
+          {TABS.map((b) => (
             <button
               key={b}
               type="button"
               role="tab"
-              aria-selected={active === b}
+              aria-selected={!searching && active === b}
               data-board={b}
-              data-drop={'tab:' + b}
+              data-drop={b === 'discussed' ? 'done:next' : 'tab:' + b}
               class={
                 'q-tab' +
-                (active === b ? ' q-tab--on' : '') +
-                (dropTarget?.kind === 'tab' && dropTarget.board === b ? ' q-tab--drop' : '') +
-                (bumped === b ? ' q-tab--bump' : '')
+                (!searching && active === b ? ' q-tab--on' : '') +
+                (b === 'discussed'
+                  ? dropTarget?.kind === 'done'
+                    ? ' q-tab--drop'
+                    : ''
+                  : (dropTarget?.kind === 'tab' && dropTarget.board === b ? ' q-tab--drop' : '') + (bumped === b ? ' q-tab--bump' : ''))
               }
-              onClick={() => (active === b ? setRenamingBoard(b) : showBoard(b))}
+              onClick={() => {
+                if (searching) setQuery('');
+                if (b !== 'discussed' && active === b && !searching) setRenamingBoard(b);
+                else showBoard(b);
+              }}
             >
               <span class="q-tab__in">
-                <span class="q-tab__label">{ctx.boardVars[b]}</span>
-                <span class="q-tab__count">{count(b)}</span>
+                <span class="q-tab__label">{b === 'discussed' ? t('board.discussed') : ctx.boardVars[b]}</span>
+                <span class="q-tab__count">{b === 'discussed' ? discussed.length : count(b)}</span>
               </span>
             </button>
           ))}
