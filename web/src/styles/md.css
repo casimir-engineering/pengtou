@@ -335,6 +335,16 @@
   top: calc(var(--q-lh) * 0.5em + 0.12em);
 }
 
+/* Caret on the list mark: the typed mark stands where the bullet was, so there is never two. */
+.md--editor .md-line.md-li.md-li--raw::before {
+  content: none;
+}
+
+.md--editor .md-li-mark {
+  position: absolute;
+  left: 0.4em;
+}
+
 .md--editor .md-line.md-task input[type="checkbox"] {
   left: 0;
   top: calc(var(--q-lh) * 0.5em - 0.5em + 0.12em);

@@ -221,8 +221,10 @@ function build(view: EditorView, people: () => Person[], me: () => string | null
               const sp = spaceAfter(lm.to);
               if (sp > lm.to) out.push(hide.range(lm.to, sp));
             } else {
-              out.push(line('md-line md-li').range(l.from));
-              if (touches(lm.from, lm.to)) syntax(lm.from, lm.to);
+              // One dash only: the drawn bullet, or (caret on the mark) the typed mark in its place.
+              const raw = touches(lm.from, lm.to);
+              out.push(line('md-line md-li' + (raw ? ' md-li--raw' : '')).range(l.from));
+              if (raw) out.push(mark('md-mark md-li-mark').range(lm.from, lm.to));
               else out.push(hide.range(lm.from, spaceAfter(lm.to)));
             }
             return;
