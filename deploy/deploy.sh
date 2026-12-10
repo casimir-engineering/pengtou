@@ -10,5 +10,5 @@ set -eu
 STACK="${APP_STACK:-pengtou}"
 cd "$(dirname "$0")/.."
 (cd web && npm ci --no-audit --no-fund && npm run build)
-tar -czf - package.json brand.json server web/dist deploy/Dockerfile.run | \
+COPYFILE_DISABLE=1 tar --no-xattrs -czf - package.json brand.json server web/dist deploy/Dockerfile.run | \
   ssh ${DEPLOY_SSH_OPTS:-} "$DEPLOY_SSH" "set -e; cd /opt/stacks/$STACK; rm -rf src.new; mkdir src.new; tar -xzf - -C src.new; rm -rf src; mv src.new src; docker compose up -d --build; docker image prune -f >/dev/null"
