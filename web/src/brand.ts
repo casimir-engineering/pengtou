@@ -4,5 +4,6 @@ import type { Lang } from './types';
 export const brand = brandJson as { name: string; nameZh: string; short: string };
 
 export function brandName(lang: Lang): string {
-  return lang === 'zh' ? brand.nameZh || brand.name : brand.name;
+  const zh = brand.nameZh || brand.name;
+  return lang === 'zh' || brand.name === zh ? zh : zh + ' ' + brand.name;
 }

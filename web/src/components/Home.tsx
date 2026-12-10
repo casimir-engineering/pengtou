@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { brandName } from '../brand';
+import { BrandMark } from './BrandMark';
 import { langAttr, t, useLang } from '../lib/i18n';
 import { api } from '../lib/api';
 import { recentLists, rememberList } from '../lib/local';
@@ -51,7 +52,7 @@ export function Home() {
   return (
     <main class="q-home">
       <div class="q-home__top">
-        <span class="q-home__brand">{brandName(lang)}</span>
+        <span class="q-home__brand"><BrandMark lang={lang} /></span>
         <div class="q-home__tools">
           <LangSwitch />
           <ThemeButton />

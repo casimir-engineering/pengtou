@@ -94,9 +94,10 @@ const en = {
   'header.soundOn': 'Turn sounds off',
   'header.soundOff': 'Turn sounds on',
   'header.me': 'Change who you are',
-  'theme.auto': 'Theme: follows sunrise and sunset where you are',
-  'theme.light': 'Theme: always light',
-  'theme.dark': 'Theme: always dark',
+  'theme.group': 'Theme',
+  'theme.auto': 'Follows sunrise and sunset where you are',
+  'theme.light': 'Always light',
+  'theme.dark': 'Always dark',
 };
 
 type Key = keyof typeof en;
@@ -193,9 +194,10 @@ const zh: Record<Key, string> = {
   'header.soundOn': '关闭提示音',
   'header.soundOff': '打开提示音',
   'header.me': '切换身份',
-  'theme.auto': '外观：跟随你所在地的日出日落',
-  'theme.light': '外观：始终浅色',
-  'theme.dark': '外观：始终深色',
+  'theme.group': '外观',
+  'theme.auto': '跟随你所在地的日出日落',
+  'theme.light': '始终浅色',
+  'theme.dark': '始终深色',
 };
 
 const tables: Record<Lang, Record<Key, string>> = { en, zh };

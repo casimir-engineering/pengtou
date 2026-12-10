@@ -378,14 +378,88 @@
   }
 }
 
-/* ---- Theme button: one button, three states ---------------------------------------------------
-   <button class="q-iconbtn q-theme" data-mode="auto|light|dark" aria-label="…" data-tip="…">icon</button>
-   The icon and the tooltip name the current state; a click moves to the next one. */
+/* ---- Theme: three choices in one pill ---------------------------------------------------------
+   <div class="q-theme-pill" role="group">
+     <button class="q-theme-pill__opt" data-mode="auto|light|dark" aria-pressed="…" data-tip="…">icon</button> ×3
+   </div>
+   The pressed one sits on a raised chip; a click on another plays the sunrise or sunset. */
 
-.q-theme .q-icon {
-  transition: transform var(--q-t2) var(--q-ease);
+.q-theme-pill {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--q-r-pill);
+  background: var(--q-hover);
+  margin: 0 var(--q-s1);
 }
 
-.q-theme:active .q-icon {
-  transform: rotate(30deg);
+.q-theme-pill__opt {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  border-radius: var(--q-r-pill);
+  color: var(--q-ink-3);
+  transition: color var(--q-t1);
 }
+
+.q-theme-pill__opt .q-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.q-theme-pill__opt[aria-pressed="true"] {
+  background: var(--q-pop);
+  color: var(--q-ink);
+  box-shadow: 0 0 0 1px var(--q-rule), 0 1px 2px var(--q-shade-1);
+}
+
+@media (hover: hover) {
+  .q-theme-pill__opt:hover {
+    color: var(--q-ink);
+  }
+}
+
+/* Phone header: only the current choice shows; a tap moves to the next one. */
+@media (max-width: 759px) {
+  .q-header .q-theme-pill {
+    padding: 0;
+    margin: 0;
+    background: none;
+  }
+
+  .q-header .q-theme-pill__opt {
+    width: 40px;
+    height: 44px;
+  }
+
+  .q-header .q-theme-pill__opt[aria-pressed="false"] {
+    display: none;
+  }
+
+  .q-header .q-theme-pill__opt[aria-pressed="true"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  .q-header .q-theme-pill__opt .q-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* ---- Brand: the Chinese name is the mark; English readers get the English name after it ------ */
+
+.q-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  white-space: nowrap;
+}
+
+.q-brand__mark {
+  color: var(--q-ink);
+  font-weight: var(--q-w-strong);
+  letter-spacing: 0.04em;
+}
+

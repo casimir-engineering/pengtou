@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { brandName } from '../brand';
+import { BrandMark } from './BrandMark';
 import { langAttr, t } from '../lib/i18n';
 import { isMuted, setMuted } from '../sound';
 import { linkClick } from '../lib/router';
@@ -31,7 +32,7 @@ export function Header({ onWho, offline }: { onWho: () => void; offline: boolean
     <header class="q-header">
       <a class="q-header__home" href="/" aria-label={t('header.home')} onClick={(e) => linkClick(e as MouseEvent, '/')}>
         <IconChevronLeft />
-        <span class="q-header__brand">{brandName(lang)}</span>
+        <span class="q-header__brand"><BrandMark lang={lang} /></span>
       </a>
       <div class="q-header__title">
         {renaming ? (
