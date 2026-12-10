@@ -278,7 +278,17 @@ export function Card({
       onClick={(e) => {
         // A click anywhere on a closed card opens it; controls, links and its sub-subjects keep their own clicks.
         const target = e.target as Element;
-        if (editing || target.closest(CARD_CONTROLS) || target.closest('.q-card') !== el.current) return;
+        if (target.closest(CARD_CONTROLS) || target.closest('.q-card') !== el.current) return;
+        // The empty margin left of the text opens the card, or folds it (ending any editing).
+        const text = el.current?.querySelector(':scope > .q-card__title, :scope > .q-card__title-input');
+        if (text && (e as MouseEvent).clientX < text.getBoundingClientRect().left) {
+          if (editing) {
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            setEditingId(null);
+          }
+          return setOpen(!isOpen);
+        }
+        if (editing) return;
         // a click that ends a text selection is not a click on the card
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && el.current?.contains(sel.anchorNode)) return;
