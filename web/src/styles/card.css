@@ -178,6 +178,12 @@
   cursor: pointer;
 }
 
+/* On a closed card too, the words are where you write. */
+.q-card:not(.q-card--open) > .q-card__title > *,
+.q-card:not(.q-card--open) > .q-card__body .md--preview {
+  cursor: text;
+}
+
 .q-card--open {
   cursor: auto;
 }
@@ -219,13 +225,9 @@
   transition: opacity var(--q-t2);
 }
 
+/* The whole title area is for editing the title. */
 .q-card--open:not(.q-card--child):not(.q-card--editing)::before,
 .q-card--open:not(.q-card--editing) > .q-card__title {
-  cursor: pointer;
-}
-
-/* The title's words are for editing; the room around them folds the card. */
-.q-card--open:not(.q-card--editing) > .q-card__title > * {
   cursor: text;
 }
 

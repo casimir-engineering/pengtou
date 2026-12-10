@@ -14,7 +14,8 @@ import { Match, Pop } from '../components/Pop';
 import { livePreview } from './livePreview';
 
 export interface MdEditorApi {
-  focus(atEnd?: boolean): void;
+  /** Focus the editor; true puts the caret at the end, a number at that place in the text. */
+  focus(at?: boolean | number): void;
   value(): string;
   setValue(v: string): void;
   /** Insert a picture's Markdown on its own line at pos (or the caret). */
@@ -219,9 +220,11 @@ export function MdEditor(props: Props) {
     });
     viewRef.current = view;
     const api: MdEditorApi = {
-      focus(atEnd) {
+      focus(at) {
         view.focus();
-        if (atEnd) view.dispatch({ selection: { anchor: view.state.doc.length } });
+        const len = view.state.doc.length;
+        if (at === true) view.dispatch({ selection: { anchor: len } });
+        else if (typeof at === 'number') view.dispatch({ selection: { anchor: Math.max(0, Math.min(len, at)) }, scrollIntoView: true });
       },
       value: () => view.state.doc.toString(),
       setValue(v) {

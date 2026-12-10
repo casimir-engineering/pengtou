@@ -127,7 +127,6 @@ export function CardEditor(props: {
         people={() => store.view?.people || []}
         me={() => store.me}
         apiRef={props.apiRef}
-        autoFocus={!props.titleFirst}
         onChange={later}
         onBlur={save}
         onSubmit={() => closeRef.current()}

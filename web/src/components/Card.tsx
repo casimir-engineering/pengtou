@@ -19,6 +19,7 @@ import {
 } from '../icons';
 import { displayed, useList } from './context';
 import { Avatar } from './Avatar';
+import { sourceOffset, textAround } from '../lib/caret';
 import { InlineText, Markdown, MarkdownPreview } from './Markdown';
 import { PrioMark, PrioRow, prioLabel } from './Prio';
 import { useDismiss } from './hooks';
@@ -83,6 +84,8 @@ export function Card({
   const longPressed = useRef(false);
   const editFromText = useRef(false);
   const editFromTitle = useRef(false);
+  /** Where in the title or the description the click that started the edit landed. */
+  const caretAt = useRef<number | null>(null);
   useDismiss([popRef, prioBtn, menuBtn], !!pop, () => setPop(null));
 
   const editing = editingId === s.id;
@@ -114,16 +117,22 @@ export function Card({
     if (!editFromText.current) {
       const input = titleRef.current;
       input?.focus();
-      // from a click on the title: the caret goes to its end, ready to add to it
-      if (input && editFromTitle.current) input.setSelectionRange(input.value.length, input.value.length);
+      // from a click on the title: the caret goes where the click was (past the last letter: the end)
+      if (input && editFromTitle.current) {
+        const at = caretAt.current ?? input.value.length;
+        input.setSelectionRange(at, at);
+      }
+      caretAt.current = null;
       return;
     }
     // the edit started with a click in the description: the caret goes there once the editor is in
     editFromText.current = false;
     let tries = 0;
     let timer = 0;
+    const at = caretAt.current;
+    caretAt.current = null;
     const focus = () => {
-      if (editorApi.current) editorApi.current.focus();
+      if (editorApi.current) editorApi.current.focus(at ?? true);
       else if (tries++ < 80) timer = window.setTimeout(focus, 25);
     };
     focus();
@@ -135,6 +144,10 @@ export function Card({
     if ((e.target as Element).closest('a, input')) return;
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && el.current?.contains(sel.anchorNode)) return;
+    // the caret goes where the click was, in the text as it is written
+    const box = (e.currentTarget as Element | null)?.matches?.('.q-card__desc') ? (e.currentTarget as Element) : null;
+    const hit = box && !original && !view.foreign ? textAround(box, e.clientX, e.clientY) : null;
+    caretAt.current = hit ? sourceOffset(s.description, hit.before, hit.after, (box!.textContent || '').length) : null;
     editFromText.current = true;
     setEditingId(s.id);
   };
@@ -235,22 +248,36 @@ export function Card({
         // a click that ends a text selection is not a click on the card
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && el.current?.contains(sel.anchorNode)) return;
-        if (!open) return setOpen(true);
-        // Open: a click on the title's words edits the title; the rest of the title area folds the card.
-        const title = el.current?.querySelector(':scope > .q-card__title');
-        if (title && title.contains(target) && !target.closest('a')) {
-          const r = document.createRange();
-          r.selectNodeContents(title);
+        if (!open) {
+          // One click opens the card and, on its title or its text, starts writing right there.
+          setOpen(true);
           const me = e as MouseEvent;
-          const onWords = Array.from(r.getClientRects()).some(
-            (b) => me.clientX >= b.left - 6 && me.clientX <= b.right + 6 && me.clientY >= b.top - 2 && me.clientY <= b.bottom + 2,
-          );
-          if (onWords) {
+          const closedTitle = target.closest('.q-card__title');
+          const preview = target.closest('.md--preview');
+          if (closedTitle) {
+            const hit = view.foreign ? null : textAround(closedTitle, me.clientX, me.clientY);
+            caretAt.current = hit ? Math.min(hit.before.length, s.title.length) : null;
             editFromTitle.current = true;
-            return setEditingId(s.id);
+            setEditingId(s.id);
+          } else if (preview) {
+            const hit = view.foreign ? null : textAround(preview, me.clientX, me.clientY);
+            // the preview is the start of the text, so the click is about as far in as it looks
+            caretAt.current = hit ? sourceOffset(s.description, hit.before, hit.after, s.description.length) : null;
+            editFromText.current = true;
+            setEditingId(s.id);
           }
+          return;
         }
-        if (title && (e as MouseEvent).clientY <= title.getBoundingClientRect().bottom + 10) setOpen(false);
+        // Open: a click anywhere in the title area (the top of the card, down to the line under the
+        // title) edits the title. The card folds from its arrow, or with a click outside the cards.
+        const title = el.current?.querySelector(':scope > .q-card__title');
+        if (title && !target.closest('a') && (e as MouseEvent).clientY <= title.getBoundingClientRect().bottom + 10) {
+          const me = e as MouseEvent;
+          const hit = view.foreign ? null : textAround(title, me.clientX, me.clientY);
+          caretAt.current = hit ? Math.min(hit.before.length, s.title.length) : null;
+          editFromTitle.current = true;
+          setEditingId(s.id);
+        }
       }}
     >
       <button

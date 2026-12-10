@@ -14,7 +14,8 @@ Live at **https://pengtou.meerkat.orgabots.com**
    Click a board's title to rename it; what it does stays the same.
    On a phone the boards are two tabs on the right edge of the screen; swipe or tap to switch.
 4. Each subject is a card showing its title, who proposed it and the start of its description.
-   Click a card to open it; click its text to edit it, and its title to fold it again.
+   Click a card to open it; a click on its title or text also starts editing right where you clicked. The arrow at the bottom of a card,
+   or a click outside the cards, folds it again.
 5. Give a subject a priority: ★, ★★, ★★★ or a red **!** for the most important. Cards are ordered by priority,
    then by most recently changed.
 6. Send a subject to the next meeting with its arrow button, or drag it there. Drop a card on another card to
