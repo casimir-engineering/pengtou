@@ -28,6 +28,7 @@ import { Conclusion } from './Conclusion';
 import type { MdEditorApi } from '../editor/MdEditor';
 import { Match, Pop as Suggest } from './Pop';
 import { matchPeople, tokenAt } from '../lib/suggest';
+import { backCloses, closeOnBack } from '../lib/back';
 
 type Pop = null | { kind: 'prio' | 'menu'; style: Record<string, string>; up: boolean };
 
@@ -99,6 +100,18 @@ export function Card({
   const thumb = !open && description ? firstImage(description) : null;
   const excerpt = !open && description ? previewMarkdown(description) : '';
   const isOpen = open || editing;
+
+  const editingNow = useRef(editing);
+  editingNow.current = editing;
+  // On a phone, back folds the card (and ends its editing) instead of leaving the list.
+  useEffect(() => {
+    if (!isOpen || !backCloses()) return;
+    return closeOnBack(() => {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      if (editingNow.current) setEditingId(null);
+      setOpen(false);
+    });
+  }, [isOpen]);
   // closed discussed cards show what was decided at a glance
   const outcome = !isOpen && done && view.conclusion.trim() ? excerptMarkdown(view.conclusion.trim().split('\n')[0]).replace(/\\([.)])/g, '$1').slice(0, 160) : '';
 
