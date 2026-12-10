@@ -62,3 +62,18 @@ export function sourceOffset(source: string, before: string, after: string, rend
   }
   return source.length;
 }
+
+/** Where a click in a shown title falls in the title as written: names are shown without their @. */
+export function titleOffset(source: string, before: string, after: string): number {
+  if (!after) return source.length;
+  let i = 0;
+  let j = 0;
+  while (j < before.length && i < source.length) {
+    if (source[i] === before[j]) {
+      i++;
+      j++;
+    } else if (source[i] === '@') i++;
+    else return Math.min(before.length, source.length);
+  }
+  return i;
+}

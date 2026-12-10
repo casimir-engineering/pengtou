@@ -19,7 +19,7 @@ import {
 } from '../icons';
 import { displayed, useList } from './context';
 import { Avatar } from './Avatar';
-import { sourceOffset, textAround } from '../lib/caret';
+import { sourceOffset, textAround, titleOffset } from '../lib/caret';
 import { InlineText, Markdown, MarkdownPreview } from './Markdown';
 import { PrioMark, PrioRow, prioLabel } from './Prio';
 import { useDismiss } from './hooks';
@@ -277,7 +277,7 @@ export function Card({
           const preview = target.closest('.md--preview');
           if (closedTitle) {
             const hit = view.foreign ? null : textAround(closedTitle, me.clientX, me.clientY);
-            caretAt.current = hit ? Math.min(hit.before.length, s.title.length) : null;
+            caretAt.current = hit ? titleOffset(s.title, hit.before, hit.after) : null;
             editFromTitle.current = true;
             setEditingId(s.id);
           } else if (preview) {
@@ -295,7 +295,7 @@ export function Card({
         if (title && !target.closest('a') && (e as MouseEvent).clientY <= title.getBoundingClientRect().bottom + 10) {
           const me = e as MouseEvent;
           const hit = view.foreign ? null : textAround(title, me.clientX, me.clientY);
-          caretAt.current = hit ? Math.min(hit.before.length, s.title.length) : null;
+          caretAt.current = hit ? titleOffset(s.title, hit.before, hit.after) : null;
           editFromTitle.current = true;
           setEditingId(s.id);
         }
